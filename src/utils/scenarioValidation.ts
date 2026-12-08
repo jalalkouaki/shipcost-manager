@@ -44,8 +44,13 @@ export function migrateScenario(input: Scenario): Scenario {
   const shipmentEvents = Array.isArray(input.shipmentEvents) ? input.shipmentEvents
     .filter(event => event && typeof event.id === 'string' && typeof event.eventType === 'string' && isDateString(event.eventTime) && typeof event.source === 'string')
     .slice(-MAX_SHIPMENT_EVENTS) : [];
+  const {
+    secondarySkus: _removedSecondarySkus,
+    incotermQuotes: _removedIncotermQuotes,
+    ...cleanInput
+  } = input as Scenario & { secondarySkus?: unknown; incotermQuotes?: unknown };
   return {
-    ...input,
+    ...cleanInput,
     schemaVersion: CURRENT_SCHEMA_VERSION,
     product: { ...input.product, demandCvPct: input.product.demandCvPct ?? 20 },
     profiles,

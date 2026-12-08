@@ -1,4 +1,4 @@
-import type { Scenario, ProductBase, ShippingProfile, SkuItem, LCLProfile, FCLProfile } from '../types';
+import type { Scenario, ProductBase, ShippingProfile, LCLProfile, FCLProfile } from '../types';
 import { validateScenario } from './scenarioValidation.ts';
 
 export interface CsvImportResult {
@@ -125,7 +125,6 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
   };
 
   const profiles: ShippingProfile[] = [];
-  const secondarySkus: SkuItem[] = [];
   let sources: Scenario['sources'] = [];
   let quoteHistory: Scenario['quoteHistory'] = [];
   let auditLog: Scenario['auditLog'] = [];
@@ -259,31 +258,9 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
       }
     }
 
-    // 1C. Process Secondary SKUs Section
+    // 1C. Legacy Secondary SKUs Section (ignored; multi-SKU optimization removed)
     if (sectionRows.skus && sectionRows.skus.length > 1) {
       matchedAny = true;
-      const headerRow = sectionRows.skus[0].map(cleanKey);
-      const findCol = (keys: string[]) => headerRow.findIndex(h => keys.includes(h));
-
-      const colName = findCol(['skuname', 'name', 'sku']);
-      const colDemand = findCol(['annualdemand', 'demand', 'qty']);
-      const colCost = findCol(['unitcost', 'cost', 'price']);
-      const colCbm = findCol(['cbm', 'volume']);
-      const colWeight = findCol(['weightkg', 'weight']);
-      const colDuty = findCol(['dutyrate', 'tariff', 'duty']);
-
-      for (let i = 1; i < sectionRows.skus.length; i++) {
-        const row = sectionRows.skus[i];
-        secondarySkus.push({
-          id: `sku_imp_${Date.now()}_${i}`,
-          name: colName !== -1 && row[colName] ? row[colName] : `SKU-${i + 1}`,
-          annualDemand: colDemand !== -1 ? Math.round(parseNumber(row[colDemand], 5000)) : 5000,
-          unitCost: colCost !== -1 ? parseNumber(row[colCost], 25.0) : 25.0,
-          cbm: colCbm !== -1 ? parseNumber(row[colCbm], 0.03) : 0.03,
-          weightKg: colWeight !== -1 ? parseNumber(row[colWeight], 1.5) : 1.5,
-          dutyRate: colDuty !== -1 ? parseNumber(row[colDuty], 0) : 0,
-        });
-      }
     }
   } else {
     // -------------------------------------------------------------
@@ -456,16 +433,6 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
                 if (colWeight !== -1) product.weightKg = parseNumber(row[colWeight], 2.0);
                 if (colCbm !== -1) product.cbm = parseNumber(row[colCbm], 0.04);
                 if (colName !== -1 && row[colName]) scenarioName = row[colName];
-              } else {
-                secondarySkus.push({
-                  id: `sku_imp_${Date.now()}_${idx}`,
-                  name: rowName,
-                  annualDemand: colDemand !== -1 ? Math.round(parseNumber(row[colDemand], 5000)) : 5000,
-                  unitCost: colUnitCost !== -1 ? parseNumber(row[colUnitCost], 25.0) : 25.0,
-                  cbm: colCbm !== -1 ? parseNumber(row[colCbm], 0.03) : 0.03,
-                  weightKg: colWeight !== -1 ? parseNumber(row[colWeight], 1.5) : 1.5,
-                  dutyRate: colDuty !== -1 ? parseNumber(row[colDuty], 0) : 0,
-                });
               }
             }
           });
@@ -505,8 +472,6 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
     name: scenarioName,
     product: { ...finalProduct, ...(technicalData.product || {}) },
     profiles: finalProfiles,
-    secondarySkus,
-    incotermQuotes: [],
     sources: Array.isArray(sources) ? sources.filter(item => item && typeof item.id === 'string' && typeof item.title === 'string' && typeof item.url === 'string').slice(0, 500) : [],
     quoteHistory: Array.isArray(quoteHistory) ? quoteHistory.filter(item => item && typeof item.id === 'string' && typeof item.supplier === 'string' && ['FOB', 'CIF', 'DDP'].includes(item.term) && Number.isFinite(item.unitPrice)).slice(0, 500) : [],
     auditLog: Array.isArray(auditLog) ? auditLog.filter(item => item && typeof item.id === 'string' && typeof item.action === 'string' && typeof item.detail === 'string').slice(-1000) : [],
@@ -520,6 +485,6 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
   return {
     success: true,
     scenario,
-    importedItemsSummary: `Imported "${scenario.name}" (${finalProfiles.length} shipping profiles, ${secondarySkus.length} secondary SKUs).`,
+    importedItemsSummary: `Imported "${scenario.name}" (${finalProfiles.length} shipping profiles).`,
   };
 }

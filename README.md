@@ -26,12 +26,7 @@
 - **Freight input guardrail**: Analysis is blocked when an LCL profile has no positive freight rate or landed charge, so an unconfigured zero-cost profile cannot appear as the recommended option.
 - **Working Capital Analysis**: Computes average cycle stock, days of inventory on hand (DOI), and capital tied up in inventory.
 
-### 2. Multi-SKU Container Consolidation
-- **Secondary SKU Inputs**: Add secondary SKUs with annual demand, unit volume (m³ CBM), and unit weight (kg) for capacity estimates.
-- **Live Utilization Gauges**: Progress meters for 20ft (33.2 m³ / 28t), 40ft (67.7 m³ / 28.8t), and 40ft High Cube (76.2 m³ / 28.6t) containers.
-- **Capacity Planning Gauge**: Estimates volume and weight utilization assuming 12 shipments per year. It does not allocate costs or optimize a consolidated multi-SKU pack plan.
-
-### 3. Supplier Tiered Volume Discounts (Price Breaks)
+### 2. Supplier Tiered Volume Discounts (Price Breaks)
 - **Discount Step Curves**: Configure quantity break brackets (e.g. 1,000+ units -> 45.00, 5,000+ units -> 38.00).
 - **EOQ Evaluation**: Evaluates whether volume discounts lower total annual landed expenditure despite higher inventory holding costs.
 
@@ -211,7 +206,6 @@ shipcost-manager/
 │   │   ├── IncotermsComparison.tsx  # FOB vs. CIF vs. DDP strategic decision matrix
 │   │   ├── InventoryImpact.tsx      # Cycle stock & working capital metrics
 │   │   ├── LeadTimeStockoutSimulator.tsx # Monte Carlo lead time simulator & ROP
-│   │   ├── MultiSkuConsolidation.tsx # Container stuffing & CBM allocation
 │   │   ├── ProductForm.tsx          # SKU pricing, tariffs, and tiered price breaks
 │   │   ├── ResultsPanel.tsx         # Optimization cards & recommended badges
 │   │   ├── ScenarioComparison.tsx   # Compare saved scenarios at best freight profile

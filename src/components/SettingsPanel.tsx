@@ -149,7 +149,7 @@ export const SettingsPanel: React.FC<{ isOpen: boolean; onClose: () => void }> =
               </div>
             )}
             <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-1.5">
-              Applies across all landed cost formulas, charts, executive exports, and simulator tables.
+              Display symbol only — applies across charts, tables, and exports without converting stored amounts or saved quotes.
             </p>
           </div>
 

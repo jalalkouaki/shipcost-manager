@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
 import type { Scenario, ProductBase, ShippingProfile, OptimizationResult, AppSettings } from '../types';
 import { findOptimalQ } from '../utils/calculations';
-import { decodeScenarioFromHash, generateScenarioPermalink } from '../utils/permalink';
+import { generateScenarioPermalink } from '../utils/permalink';
+import { loadInitialScenarios } from '../utils/scenarioStorage';
 import { migrateScenario } from '../utils/scenarioValidation';
 
 const defaultSettings: AppSettings = {
@@ -15,10 +16,10 @@ const defaultProduct: ProductBase = {
   annualDemand: 0,
   holdingRate: 0,
   safetyStock: 0,
-  weightKg: 2.0,
-  cbm: 0.04,
+  weightKg: 0,
+  cbm: 0,
   priceBreaks: [],
-  demandCvPct: 20,
+  demandCvPct: 0,
 };
 
 const defaultProfiles: ShippingProfile[] = [];
@@ -29,8 +30,6 @@ const defaultScenario: Scenario = {
   name: 'New Scenario',
   product: defaultProduct,
   profiles: defaultProfiles,
-  secondarySkus: [],
-  incotermQuotes: [],
 };
 
 interface ScenarioContextType {
@@ -84,33 +83,8 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   });
 
   const [scenarios, setScenarios] = useState<Scenario[]>(() => {
-    // 1. Check if URL hash has a shared scenario
-    if (typeof window !== 'undefined' && window.location.hash) {
-      const decoded = decodeScenarioFromHash(window.location.hash);
-      if (decoded) {
-        const migrated = migrateScenario(decoded);
-        migrated.id = `shared_${Date.now()}`;
-        return [migrated];
-      }
-    }
-
-    // 2. Otherwise load saved scenarios from localStorage
-    const saved = localStorage.getItem('shipcost-scenarios');
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const hasLegacyDummy = parsed.length === 1 && (
-            (parsed[0].product?.unitCost === 50 && parsed[0].product?.annualDemand === 10000) ||
-            parsed[0].profiles?.some((p: ShippingProfile) => p.name === 'Standard LCL' || p.name === '20ft FCL')
-          );
-          if (!hasLegacyDummy) return parsed.map((scenario: Scenario) => migrateScenario(scenario));
-        }
-      } catch (e) {
-        console.error('Failed to load scenarios', e);
-      }
-    }
-    return [defaultScenario];
+    const hash = typeof window !== 'undefined' ? window.location.hash : '';
+    return loadInitialScenarios(localStorage, hash, [defaultScenario]);
   });
 
   const [activeScenarioId, setActiveScenarioId] = useState<string>(scenarios[0]?.id || 'default');
@@ -171,8 +145,6 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         ...p,
         id: Date.now().toString() + Math.random().toString().slice(2, 5)
       })),
-      secondarySkus: activeScenario.secondarySkus || [],
-      incotermQuotes: activeScenario.incotermQuotes || [],
       schemaVersion: 2,
       sources: (activeScenario.sources || []).map(source => ({ ...source })),
       quoteHistory: (activeScenario.quoteHistory || []).map(quote => ({ ...quote })),
@@ -187,8 +159,7 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     const current = scenarios.find(s => s.id === updated.id);
     const calculationInputsChanged = !current ||
       JSON.stringify(current.product) !== JSON.stringify(updated.product) ||
-      JSON.stringify(current.profiles) !== JSON.stringify(updated.profiles) ||
-      JSON.stringify(current.secondarySkus || []) !== JSON.stringify(updated.secondarySkus || []);
+      JSON.stringify(current.profiles) !== JSON.stringify(updated.profiles);
     setScenarios(prev => prev.map(s => (s.id === updated.id ? updated : s)));
     if (calculationInputsChanged) setIsAnalysisFresh(false);
   }, [scenarios]);

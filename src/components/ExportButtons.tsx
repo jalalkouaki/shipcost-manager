@@ -8,21 +8,17 @@ import {
   Code,
   FileCode,
   ChevronDown,
-  Check
+  Check,
+  Loader2
 } from 'lucide-react';
-import {
-  exportToExcel,
-  exportToBraille,
-  exportToMarkdown,
-  exportToJSON,
-  exportToCSV,
-  exportToPDF,
-  type ExportContext
-} from '../utils/exportReport';
+import type { ExportContext } from '../utils/exportReport';
+
+type ExportAction = 'Excel' | 'Braille' | 'Markdown' | 'CSV' | 'JSON' | 'PDF';
 
 export const ExportButtons: React.FC = () => {
   const { activeScenario, results, isAnalysisFresh, settings, demandMultiplier } = useScenario();
   const [isOpen, setIsOpen] = useState(false);
+  const [loadingExport, setLoadingExport] = useState<ExportAction | null>(null);
   const [lastExported, setLastExported] = useState<string | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -45,23 +41,38 @@ export const ExportButtons: React.FC = () => {
     demandMultiplier,
   };
 
-  const handleAction = async (label: string, action: () => void | Promise<void>) => {
-    await action();
-    setLastExported(label);
-    setIsOpen(false);
-    setTimeout(() => setLastExported(null), 3000);
+  const handleAction = async (label: ExportAction) => {
+    setLoadingExport(label);
+    try {
+      const mod = await import('../utils/exportReport');
+      const actions: Record<ExportAction, () => void | Promise<void>> = {
+        Excel: () => mod.exportToExcel(context),
+        Braille: () => mod.exportToBraille(context),
+        Markdown: () => mod.exportToMarkdown(context),
+        CSV: () => mod.exportToCSV(context),
+        JSON: () => mod.exportToJSON(context),
+        PDF: () => mod.exportToPDF(),
+      };
+      await actions[label]();
+      setLastExported(label);
+      setIsOpen(false);
+      setTimeout(() => setLastExported(null), 3000);
+    } finally {
+      setLoadingExport(null);
+    }
   };
 
   return (
     <div className="flex flex-wrap items-center gap-2 print:hidden" ref={dropdownRef}>
       {/* Primary Excel Button */}
       <button
-        onClick={() => handleAction('Excel', () => exportToExcel(context))}
-        className="flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-lg text-sm font-semibold transition-all shadow-sm shadow-emerald-600/20 cursor-pointer"
+        onClick={() => handleAction('Excel')}
+        disabled={loadingExport !== null}
+        className="flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-lg text-sm font-semibold transition-all shadow-sm shadow-emerald-600/20 cursor-pointer disabled:opacity-60"
         title="Export multi-sheet financial model to Excel (.xlsx)"
       >
-        <FileSpreadsheet size={16} className="shrink-0" />
-        <span>Export Excel</span>
+        {loadingExport === 'Excel' ? <Loader2 size={16} className="shrink-0 animate-spin" /> : <FileSpreadsheet size={16} className="shrink-0" />}
+        <span>{loadingExport === 'Excel' ? 'Exporting...' : 'Export Excel'}</span>
         <span className="text-[10px] font-bold tracking-wider px-1.5 py-0.5 bg-emerald-700/80 rounded uppercase">
           .XLSX
         </span>
@@ -69,12 +80,13 @@ export const ExportButtons: React.FC = () => {
 
       {/* Braille Accessibility Button */}
       <button
-        onClick={() => handleAction('Braille', () => exportToBraille(context))}
-        className="flex items-center gap-2 px-3.5 py-2 bg-violet-600 hover:bg-violet-700 active:bg-violet-800 text-white rounded-lg text-sm font-semibold transition-all shadow-sm shadow-violet-600/20 cursor-pointer"
+        onClick={() => handleAction('Braille')}
+        disabled={loadingExport !== null}
+        className="flex items-center gap-2 px-3.5 py-2 bg-violet-600 hover:bg-violet-700 active:bg-violet-800 text-white rounded-lg text-sm font-semibold transition-all shadow-sm shadow-violet-600/20 cursor-pointer disabled:opacity-60"
         title="Export tactile Grade-1 UEB Braille and embossable .brf file"
       >
-        <BookOpen size={16} className="shrink-0" />
-        <span>Braille Report</span>
+        {loadingExport === 'Braille' ? <Loader2 size={16} className="shrink-0 animate-spin" /> : <BookOpen size={16} className="shrink-0" />}
+        <span>{loadingExport === 'Braille' ? 'Exporting...' : 'Braille Report'}</span>
         <span className="text-[10px] font-bold tracking-wider px-1.5 py-0.5 bg-violet-700/80 rounded uppercase">
           .BRF
         </span>
@@ -82,11 +94,12 @@ export const ExportButtons: React.FC = () => {
 
       {/* PDF Button */}
       <button
-        onClick={() => handleAction('PDF', () => exportToPDF())}
-        className="flex items-center gap-2 px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-medium transition-colors cursor-pointer"
+        onClick={() => handleAction('PDF')}
+        disabled={loadingExport !== null}
+        className="flex items-center gap-2 px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
         title="Print-ready PDF executive summary"
       >
-        <FileText size={16} className="shrink-0 text-slate-500 dark:text-slate-400" />
+        {loadingExport === 'PDF' ? <Loader2 size={16} className="shrink-0 animate-spin text-slate-500 dark:text-slate-400" /> : <FileText size={16} className="shrink-0 text-slate-500 dark:text-slate-400" />}
         <span>PDF</span>
       </button>
 
@@ -111,8 +124,9 @@ export const ExportButtons: React.FC = () => {
 
             {/* Markdown Executive Brief (Choice format) */}
             <button
-              onClick={() => handleAction('Markdown', () => exportToMarkdown(context))}
-              className="w-full flex items-start gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer group"
+              onClick={() => handleAction('Markdown')}
+              disabled={loadingExport !== null}
+              className="w-full flex items-start gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer group disabled:opacity-60"
             >
               <FileCode size={18} className="text-brand-500 mt-0.5 shrink-0" />
               <div>
@@ -130,8 +144,9 @@ export const ExportButtons: React.FC = () => {
 
             {/* CSV Format */}
             <button
-              onClick={() => handleAction('CSV', () => exportToCSV(context))}
-              className="w-full flex items-start gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+              onClick={() => handleAction('CSV')}
+              disabled={loadingExport !== null}
+              className="w-full flex items-start gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer disabled:opacity-60"
             >
               <Download size={18} className="text-blue-500 mt-0.5 shrink-0" />
               <div>
@@ -149,8 +164,9 @@ export const ExportButtons: React.FC = () => {
 
             {/* JSON Dataset */}
             <button
-              onClick={() => handleAction('JSON', () => exportToJSON(context))}
-              className="w-full flex items-start gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer"
+              onClick={() => handleAction('JSON')}
+              disabled={loadingExport !== null}
+              className="w-full flex items-start gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer disabled:opacity-60"
             >
               <Code size={18} className="text-amber-500 mt-0.5 shrink-0" />
               <div>

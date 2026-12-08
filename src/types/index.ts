@@ -24,16 +24,6 @@ export interface ProductBase {
   cartonHeightCm?: number;
 }
 
-export interface SkuItem {
-  id: string;
-  name: string;
-  unitCost: number;
-  annualDemand: number;
-  cbm: number; // m³ per unit
-  weightKg: number; // kg per unit
-  dutyRate: number;
-}
-
 export interface ShippingProfileBase {
   portDelayDays?: number;
   portDelayVarianceDays?: number;
@@ -76,21 +66,12 @@ export interface FCLProfile extends ShippingProfileBase {
 
 export type ShippingProfile = LCLProfile | FCLProfile;
 
-export interface IncotermQuote {
-  term: 'FOB' | 'CIF' | 'DDP';
-  supplierQuotePerUnit: number;
-  includesTariff: boolean;
-  notes?: string;
-}
-
 export interface Scenario {
   schemaVersion?: number;
   id: string;
   name: string;
   product: ProductBase;
   profiles: ShippingProfile[];
-  secondarySkus?: SkuItem[];
-  incotermQuotes?: IncotermQuote[];
   sources?: AssumptionSource[];
   quoteHistory?: QuoteRecord[];
   auditLog?: AuditEntry[];

@@ -93,21 +93,7 @@ export async function exportToExcel({ activeScenario, results, settings }: Expor
   wsParams['!cols'] = [{ wch: 28 }, { wch: 24 }, { wch: 16 }];
   XLSX.utils.book_append_sheet(wb, wsParams, 'Scenario Parameters');
 
-  // Sheet 3: Multi-SKU Footprint (if configured)
-  if (activeScenario.secondarySkus && activeScenario.secondarySkus.length > 0) {
-    const skuRows = activeScenario.secondarySkus.map((s: any) => ({
-      'SKU Name': s.name,
-      'Annual Demand': s.annualDemand,
-      [`Unit Cost (${settings.currency})`]: s.unitCost,
-      'CBM / Unit': s.cbm,
-      'Weight (kg) / Unit': s.weightKg,
-      'Tariff (%)': s.dutyRate
-    }));
-    const wsSkus = XLSX.utils.json_to_sheet(skuRows);
-    XLSX.utils.book_append_sheet(wb, wsSkus, 'Multi-SKU Breakdown');
-  }
-
-  // Sheet 4: Detailed Cost Curves (EOQ Range)
+  // Sheet 3: Detailed Cost Curves (EOQ Range)
   const curveRows: any[] = [];
   activeScenario.profiles.forEach((p: any) => {
     const res = results[p.id];
@@ -319,24 +305,7 @@ export function serializeScenarioCsv({ activeScenario, results, settings }: Expo
     ].join(','));
   });
 
-  // Section 3: Secondary SKUs (if present)
-  if (activeScenario.secondarySkus && activeScenario.secondarySkus.length > 0) {
-    sections.push('');
-    sections.push('# SECONDARY SKUS');
-    sections.push('SKU Name,Annual Demand,Unit Cost,CBM,Weight Kg,Duty Rate');
-    activeScenario.secondarySkus.forEach((sku: any) => {
-      sections.push([
-        csvTextCell(sku.name),
-        sku.annualDemand || 0,
-        sku.unitCost || 0,
-        sku.cbm || 0,
-        sku.weightKg || 0,
-        sku.dutyRate || 0,
-      ].join(','));
-    });
-  }
-
-  // Section 4: Optimization Results Summary
+  // Section 3: Optimization Results Summary
   sections.push('');
   sections.push('# OPTIMIZATION RESULTS SUMMARY');
   sections.push([

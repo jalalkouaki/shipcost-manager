@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import {
   Ship,
   Moon,
@@ -18,10 +18,9 @@ import { parseCsvToScenario } from './utils/csvImporter';
 import { ProductForm } from './components/ProductForm';
 import { ShippingProfilesForm } from './components/ShippingProfilesForm';
 import { SensitivitySlider } from './components/SensitivitySlider';
-import { MultiSkuConsolidation } from './components/MultiSkuConsolidation';
 import { ResultsPanel } from './components/ResultsPanel';
-import { CostComparisonChart } from './components/charts/CostComparisonChart';
-import { CostCurveChart } from './components/charts/CostCurveChart';
+const CostComparisonChart = lazy(() => import('./components/charts/CostComparisonChart').then(m => ({ default: m.CostComparisonChart })));
+const CostCurveChart = lazy(() => import('./components/charts/CostCurveChart').then(m => ({ default: m.CostCurveChart })));
 import { SettingsPanel } from './components/SettingsPanel';
 import { RunAnalysisButton } from './components/RunAnalysisButton';
 import { InventoryImpact } from './components/InventoryImpact';
@@ -283,7 +282,6 @@ const Dashboard = () => {
             <ProductForm />
             <ShippingProfilesForm />
             <SensitivitySlider />
-            <MultiSkuConsolidation />
             <TechnicalLogisticsPanel />
             <ScenarioSourcesPanel />
             <RunAnalysisButton />
@@ -311,10 +309,12 @@ const Dashboard = () => {
                 <ScenarioComparison />
 
                 {/* Charts */}
-                <div className="grid grid-cols-1 2xl:grid-cols-2 gap-6 mt-6">
-                  <CostComparisonChart />
-                  <CostCurveChart />
-                </div>
+                <Suspense fallback={<div className="mt-6 h-[420px] rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white/60 dark:bg-slate-900/60 animate-pulse" />}>
+                  <div className="grid grid-cols-1 2xl:grid-cols-2 gap-6 mt-6">
+                    <CostComparisonChart />
+                    <CostCurveChart />
+                  </div>
+                </Suspense>
 
                 {/* Incoterms Matrix */}
                 <IncotermsComparison />
