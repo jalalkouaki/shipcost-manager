@@ -32,6 +32,7 @@ import { CarbonFootprintESG } from './components/CarbonFootprintESG';
 import { IncotermsComparison } from './components/IncotermsComparison';
 import { ScenarioSourcesPanel } from './components/ScenarioSourcesPanel';
 import { ScenarioComparison } from './components/ScenarioComparison';
+import { TechnicalLogisticsPanel } from './components/TechnicalLogisticsPanel';
 
 const Dashboard = () => {
   const {
@@ -283,6 +284,7 @@ const Dashboard = () => {
             <ShippingProfilesForm />
             <SensitivitySlider />
             <MultiSkuConsolidation />
+            <TechnicalLogisticsPanel />
             <ScenarioSourcesPanel />
             <RunAnalysisButton />
           </div>

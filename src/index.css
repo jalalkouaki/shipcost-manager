@@ -7,32 +7,84 @@
   --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
 
-  /* Enterprise Logistics Maritime Cobalt */
-  --color-brand-50: #eff6ff;
-  --color-brand-100: #dbeafe;
-  --color-brand-200: #bfdbfe;
-  --color-brand-300: #93c5fd;
-  --color-brand-400: #60a5fa;
-  --color-brand-500: #2563eb;
-  --color-brand-600: #1d4ed8;
-  --color-brand-700: #1e40af;
-  --color-brand-800: #1e3a8a;
-  --color-brand-900: #172554;
-  --color-brand-950: #0a1738;
+  /* Quiet marine teal with muted status colors. */
+  --color-brand-50: #eff5f4;
+  --color-brand-100: #dceae8;
+  --color-brand-200: #bfd8d5;
+  --color-brand-300: #95bfbb;
+  --color-brand-400: #6d9f9d;
+  --color-brand-500: #4c8282;
+  --color-brand-600: #396b6d;
+  --color-brand-700: #31585b;
+  --color-brand-800: #2b484b;
+  --color-brand-900: #263d40;
+  --color-brand-950: #15272a;
+
+  --color-blue-50: #f1f5f8;
+  --color-blue-100: #e3eaf0;
+  --color-blue-200: #c8d5e1;
+  --color-blue-300: #a7bbcd;
+  --color-blue-400: #7e9bb5;
+  --color-blue-500: #5c7d9a;
+  --color-blue-600: #496580;
+  --color-blue-700: #3b536a;
+  --color-blue-800: #344656;
+  --color-blue-900: #2f3d4b;
+  --color-blue-950: #19222c;
+
+  --color-indigo-50: #f2f4f7;
+  --color-indigo-100: #e2e7ed;
+  --color-indigo-200: #c6d0dc;
+  --color-indigo-300: #a3b3c4;
+  --color-indigo-400: #7e94aa;
+  --color-indigo-500: #607991;
+  --color-indigo-600: #4d647a;
+  --color-indigo-700: #405367;
+  --color-indigo-800: #374554;
+  --color-indigo-900: #303b48;
+  --color-indigo-950: #1c2530;
+
+  --color-emerald-50: #eff5f1;
+  --color-emerald-100: #dce9e0;
+  --color-emerald-200: #c0d7c7;
+  --color-emerald-300: #9bbba6;
+  --color-emerald-400: #759a83;
+  --color-emerald-500: #527d62;
+  --color-emerald-600: #436951;
+  --color-emerald-700: #385542;
+  --color-emerald-800: #2f4537;
+  --color-emerald-900: #273a2e;
+  --color-emerald-950: #15231b;
+
+  --color-amber-50: #f8f5ec;
+  --color-amber-100: #eee6d2;
+  --color-amber-200: #e1d2ae;
+  --color-amber-300: #d0b980;
+  --color-amber-400: #b99a55;
+  --color-amber-500: #9c7d3e;
+  --color-amber-600: #806532;
+  --color-amber-700: #69522c;
+  --color-amber-800: #56442b;
+  --color-amber-900: #493a29;
+  --color-amber-950: #2a2117;
+
+  --color-teal-500: #4c8282;
+  --color-teal-600: #396b6d;
+  --color-teal-700: #31585b;
 }
 
 @layer base {
   :root {
-    --background: 215 30% 98%;
-    --foreground: 222 47% 11%;
+    --background: 210 20% 97%;
+    --foreground: 215 28% 17%;
     --card: 0 0% 100%;
-    --border: 214 32% 91%;
+    --border: 210 16% 89%;
   }
   .dark {
-    --background: 224 60% 4%;
-    --foreground: 210 40% 98%;
-    --card: 222 47% 9%;
-    --border: 217 33% 18%;
+    --background: 220 24% 8%;
+    --foreground: 210 18% 91%;
+    --card: 220 22% 11%;
+    --border: 216 17% 22%;
   }
 }
 

@@ -6,6 +6,12 @@
 [![Vite](https://img.shields.io/badge/Vite-8.3-646CFF?logo=vite)](https://vite.dev/)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4.3-38B2AC?logo=tailwind-css)](https://tailwindcss.com/)
 
+**Jalal Kouaki**
+
+- Email: [jalalkouaki@outlook.com](mailto:jalalkouaki@outlook.com)
+- Portfolio: [jalalkouaki.co](https://jalalkouaki.co)
+- GitHub: [shipcost-manager](https://github.com/jalalkouaki/shipcost-manager)
+
 **ShipCost Optimizer** is a local-first logistics cost planning tool for importers and freight planners. It compares LCL and FCL rate profiles by order quantity, including purchase spend, modeled import duty, freight, and inventory holding cost.
 
 ---
@@ -14,9 +20,10 @@
 
 ### 1. Logistics Optimization Engine
 - **Order quantity search**: Searches integer candidates around each quantity tier's cost minimum and at tier boundaries.
-- **FCL Unit Capacity**: Applies the unit capacity entered for each FCL profile. Volume and weight utilization are estimated separately in the consolidation panel.
+- **Capacity constraints**: FCL order quantities respect user-entered unit count, usable CBM, payload, and (when carton and container dimensions are available) the best axis-aligned grid orientation for identical rectangular cartons. This is not a mixed-SKU or irregular 3D packing solver.
 - **Tariff & Landed Cost Integration**: Incorporates customs duties and tariffs into effective unit costs.
-- **Annual Cost Model**: Compares annual purchase spend (including modeled duty), freight, and holding cost. It does not include taxes or fees not entered in the scenario.
+- **Landed charge stack**: Adds named per-shipment, per-unit, and annual fees to the freight model, and exposes them separately in result summaries. LCL supports chargeable weight/measurement (max unit CBM or unit tonnes). Only entered charges and duty are included.
+- **Freight input guardrail**: Analysis is blocked when an LCL profile has no positive freight rate or landed charge, so an unconfigured zero-cost profile cannot appear as the recommended option.
 - **Working Capital Analysis**: Computes average cycle stock, days of inventory on hand (DOI), and capital tied up in inventory.
 
 ### 2. Multi-SKU Container Consolidation
@@ -29,41 +36,47 @@
 - **EOQ Evaluation**: Evaluates whether volume discounts lower total annual landed expenditure despite higher inventory holding costs.
 
 ### 4. Transit Lead Time & Stockout Simulator
-- **Risk Calculation**: Factors ocean transit lead times and variance (port congestion, canal delays, customs holds).
+- **Route and port risk**: Combines lane lead time, port delay mean/variance, and a disruption buffer; reports assumption-based P50/P90 transit planning ranges and feeds delays into reorder risk and simulation.
 - **Reorder Point (ROP) & Safety Stock**: Calculates recommended safety stock buffers based on lead-time and demand variance.
 - **Seeded Monte Carlo Simulation**: Runs 1,000 reproducible cycles using normally distributed lead time and daily demand variation. Demand variability is configurable (default 20% CV). Results are estimates based on those assumptions, not observed service performance.
 
 ### 5. Transport Emissions Estimate
-- **Indicative estimate**: Computes transport emissions from distance, shipment weight, and mode-specific factors. It is not a verified GLEC or regulatory disclosure calculation.
+- **Factor provenance**: Computes indicative emissions using a mode-specific default or user-entered factor and records the source and methodology version. The estimate is not a verified GLEC/ISO 14083 or regulatory disclosure.
 
-### 6. Incoterms Decision Matrix (FOB vs. CIF vs. DDP)
+### 6. Customs and tariff schedule
+- Keep user-maintained tariff rules by HS code prefix, origin, import country, effective dates, rate, schedule version, and source. The most specific valid match can be applied to the product duty rate. No customs authority feed or automatic classification is connected.
+
+### 7. Shipment event visibility
+- Import DCSA-shaped JSON event records, deduplicate by event ID, group transit events by container/shipment reference, and calculate observed departure-to-arrival time when both events exist. Live carrier APIs require provider credentials and are not connected.
+
+### 8. Incoterms Decision Matrix (FOB vs. CIF vs. DDP)
 - **Buyer vs. Supplier Comparison**: Compares buyer-managed annual cost with supplier unit quotes and records quote term, delivery point, duty inclusion, validity, notes, and source URL.
 - **Quote History**: Quote records are saved with the scenario and included in JSON and CSV exports. Confirm the delivery point and duty basis before comparing quotes.
 
-### 7. CSV Scenario & SKU Import
+### 9. CSV Scenario & SKU Import
 - **Direct File Import**: Upload and parse CSV files directly through the **Import** button in the top navigation bar.
-- **Multi-Section & Tabular Support**: Seamlessly parses multi-section exported scenarios, raw SKU catalogs, and freight profiles.
-- **Backward Compatibility**: Fully compatible with legacy results-only summary CSV files, reconstructing baseline costs and profiles automatically.
-- **Validation & Error Guarding**: Strictly validates file contents. If a file is empty, corrupted, binary, or missing required headers, it informs the user with a descriptive error notification and alert dialog.
-- **Instant Auto-Calculation**: Automatically executes the optimization solver upon import, populating cards, charts, and tables without requiring manual recalculation.
+- **Recognized formats**: Parses ShipCost multi-section exports, supported legacy summary layouts, and tabular SKU or freight-profile data. Arbitrary CSV layouts are not guaranteed to import.
+- **Input limits and errors**: Files are limited to 10 MB. Empty, binary, corrupted, or unrecognized input is rejected with an error message.
+- **Results after import**: Valid imported scenarios become active and their calculated results are shown. Review imported assumptions and freight rates before using a recommendation.
 
-### 8. Multi-Format Export Center
+### 10. Multi-Format Export Center
 Export logistics models and analytical results in multiple standardized formats:
 - **Excel Workbook (`.xlsx`)**: Multi-sheet financial model (Executive Summary, SKU Assumptions, Multi-SKU Breakdown, and EOQ Curve Tables) generated via SheetJS.
-- **Scenario CSV (`.csv`)**: Round-trip importable scenario configuration with profiles, SKU records, price tiers, assumptions sources, quote history, audit entries, and results.
+- **Scenario CSV (`.csv`)**: Re-importable scenario configuration with profiles, SKU records, price tiers, assumption sources, quote history, tariff rules, shipment events, technical profile settings, audit entries, and results.
+- **Spreadsheet safety and schema checks**: Formula-leading CSV text is escaped for spreadsheet applications. Future or malformed scenario schema versions are preserved and rejected instead of being silently downgraded.
 - **Braille Accessibility Report (`.brf` & `.txt`)**: Tactile output featuring standard Unified English Braille (UEB Grade 1) Unicode patterns alongside embossable ASCII Braille (`.brf`) for screen readers and hardware embossers.
 - **Markdown Briefing (`.md`)**: Structured briefing with comparative Markdown tables for Notion, Obsidian, and GitHub documentation.
-- **JSON Dataset (`.json`)**: Machine-readable schema for ERP ingestion and pipeline automation.
+- **JSON Dataset (`.json`)**: Machine-readable scenario export. No ERP connector or pipeline integration is included.
 - **PDF**: Opens the browser print dialog for saving the current report as a PDF.
 
-### 9. Styling & Theme
-- **Color Palette**: High-contrast enterprise palette featuring Cobalt (`#2563eb`), Emerald (`#059669`), and Amber (`#d97706`).
+### 11. Styling & Theme
+- **Color Palette**: Muted marine teal (`#396b6d`) with blue-gray and restrained status colors for a quieter, professional interface.
 - **Light & Dark Mode**: Theme choice is stored in localStorage. The initial theme follows the system preference when no saved choice exists.
 - **Typography**: Uses **Plus Jakarta Sans** for headings, **Inter** for UI text, and **JetBrains Mono** for numbers (`tabular-nums`).
 - **Interactive Visualizations**: Recharts-powered stacked cost comparison charts and convexity total cost curves with optimal-point indicators.
 
-### 10. Multi-Currency Configuration
-- **Moroccan Dirham (`MAD`) by Default**: Seamlessly configured for MAD-denominated accounting.
+### 12. Multi-Currency Configuration
+- **Moroccan Dirham (`MAD`) by Default**: Uses MAD as the default display currency.
 - **Currency Dropdown**: Supports switching between:
   - Moroccan Dirham (`MAD`)
   - US Dollar (`$`)
@@ -76,10 +89,10 @@ Export logistics models and analytical results in multiple standardized formats:
   - Custom Currency option for any user-defined code (e.g. CAD, AUD, SGD, DZD).
 - **Format Engine**: Formats currency values using the selected label (e.g. `MAD 12,345.67`) and compact axis formatting (e.g. `MAD 50k`). Currency selection does not perform exchange-rate conversion.
 
-### 11. Local service controls
+### 13. Local service controls
 - **Python desktop launcher**: Starts the web app (`127.0.0.1:5173`) and Node manager (`127.0.0.1:9000`) separately or together, shows port status, streams logs, and opens available pages.
 - **Tracked process shutdown**: Stops only process trees started by the launcher. It leaves unrelated programs on the same ports alone.
-- **Local service manager**: A loopback-only dashboard to start or stop the web app and set its browser title. It reports readiness from an HTTP check.
+- **Local service manager**: A loopback-only dashboard to start or stop the web app and set its browser title. Readiness requires the Vite development marker and a ShipCost-specific page marker; a different service on the app port is reported as a conflict.
 
 ---
 
@@ -129,15 +142,6 @@ Export logistics models and analytical results in multiple standardized formats:
    This step is optional when you only run the web app directly with Vite.
 
 4. Environment configuration is optional. The app uses its built-in defaults unless you set `VITE_APP_TITLE` in a local `.env` file.
-
-## Verification
-
-Run the focused model and scenario round-trip tests with `npm test` (Node.js 22.12+). Run `npm run build` to type-check and create the production bundle.
-Run the Python launcher checks with `python3 -m unittest discover -s tests -p 'test_*.py'`.
-
-The model uses integer order quantities, uses annual demand for purchase spend, adds modeled import duty to unit purchase cost, and adds freight plus holding costs. Demand is assumed constant for the purchasing-cost formula; risk estimates separately use lead-time and demand variability. The 20% demand coefficient of variation is a default assumption that can be changed in Product & Inventory Baseline. Emissions factors are indicative and need replacement with lane-, carrier-, and mode-specific verified data for reporting use.
-
-Scenario sharing uses a URL hash containing scenario data. The link can be shared with colleagues, but this project does not provide user accounts, access control, a shared database, or centralized team history.
 
 ---
 
@@ -196,6 +200,7 @@ shipcost-manager/
 ├── launcher.py                      # Desktop launcher entrypoint
 ├── server-manager/                  # Express server management dashboard (port 9000)
 │   ├── server.js
+│   ├── readiness.cjs                 # Vite and ShipCost app readiness check
 │   └── config.json
 ├── src/
 │   ├── App.tsx                      # Main dashboard layout & scenario toolbar
@@ -210,7 +215,8 @@ shipcost-manager/
 │   │   ├── ProductForm.tsx          # SKU pricing, tariffs, and tiered price breaks
 │   │   ├── ResultsPanel.tsx         # Optimization cards & recommended badges
 │   │   ├── ScenarioComparison.tsx   # Compare saved scenarios at best freight profile
-│   │   ├── ScenarioSourcesPanel.tsx # Assumption source references and change log
+│   │   ├── ScenarioSourcesPanel.tsx # Assumption-linked evidence and source/quote activity
+│   │   ├── TechnicalLogisticsPanel.tsx # Route costs, tariff rules, and shipment events
 │   │   ├── RunAnalysisButton.tsx    # Optimization trigger with validation
 │   │   ├── SensitivitySlider.tsx    # Demand sensitivity shock simulator
 │   │   ├── SettingsPanel.tsx        # Currency & default holding cost config
@@ -226,14 +232,16 @@ shipcost-manager/
 │   │   ├── braille.ts               # UEB Grade-1 & ASCII Braille (.brf) generator
 │   │   ├── calculations.ts          # Non-linear EOQ, price breaks, carbon, and ROP solver
 │   │   ├── scenarioValidation.ts    # Scenario schema migration and input validation
+│   │   ├── scenarioRecords.ts       # Bounded scenario activity records
+│   │   ├── quoteHistory.ts          # Current quote selection and expiry rules
+│   │   ├── technicalLogistics.ts    # Tariff, event, W/M, and FCL packing rules
 │   │   ├── stockoutSimulation.ts    # Reproducible lead-time demand simulation
 │   │   ├── csvImporter.ts           # RFC 4180 CSV parser, validator, and scenario importer
 │   │   ├── exportReport.ts          # Multi-format export engine (XLSX, MD, JSON, CSV)
 │   │   ├── format.ts                # Multi-currency and compact number formatter
 │   │   └── permalink.ts             # Base64 URL hash serializer & deserializer
 │   └── index.css                    # Tailwind CSS v4 theme, fonts, and dark mode
-├── package.json
-└── tests/                           # Model, validation, simulation, and CSV round-trip tests
+└── package.json
 ```
 
 ---
@@ -242,4 +250,4 @@ shipcost-manager/
 
 This project is open-source and licensed under the [MIT License](LICENSE).
 
-Copyright (c) 2026 ShipCost Optimizer contributors.
+Copyright (c) 2026 Jalal Kouaki.

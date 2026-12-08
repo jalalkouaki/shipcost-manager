@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { useScenario } from '../context/ScenarioContext';
 import { Landmark, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { formatCurrency } from '../utils/format';
+import { appendAuditEntry } from '../utils/scenarioRecords';
+import { isSafeHttpUrl, MAX_QUOTE_HISTORY } from '../utils/scenarioValidation';
+import { latestValidQuote } from '../utils/quoteHistory';
 
 export const IncotermsComparison: React.FC = () => {
   const { activeScenario, results, isAnalysisFresh, settings, updateActiveScenario } = useScenario();
@@ -14,12 +17,14 @@ export const IncotermsComparison: React.FC = () => {
   const [includesDuty, setIncludesDuty] = useState(false);
   const [validUntil, setValidUntil] = useState('');
   const [quoteNotes, setQuoteNotes] = useState('');
+  const [quoteFeedback, setQuoteFeedback] = useState('');
 
   if (!activeScenario || !isAnalysisFresh || Object.keys(results).length === 0) return null;
 
   const currency = settings.currency || 'MAD';
   const history = activeScenario.quoteHistory || [];
-  const latestQuote = (term: 'CIF' | 'DDP') => history.filter(q => q.term === term && q.currency === currency).at(-1);
+  const today = new Date().toISOString().slice(0, 10);
+  const latestQuote = (term: 'CIF' | 'DDP') => latestValidQuote(history, term, currency, today);
   const bestProfile = activeScenario.profiles.reduce((best: any, p: any) => {
     const res = results[p.id];
     if (!res) return best;
@@ -48,14 +53,47 @@ export const IncotermsComparison: React.FC = () => {
   }
 
   const saveQuote = () => {
+    if (history.length >= MAX_QUOTE_HISTORY) {
+      setQuoteFeedback(`This scenario already has the maximum of ${MAX_QUOTE_HISTORY} quotes.`);
+      return;
+    }
     const price = quoteTerm === 'CIF' ? effectiveCif : quoteTerm === 'DDP' ? effectiveDdp : fobLandedUnitCost;
+    if (!Number.isFinite(price) || price <= 0) {
+      setQuoteFeedback('Enter a positive quote before saving.');
+      return;
+    }
+    if (sourceUrl.trim() && !isSafeHttpUrl(sourceUrl.trim())) {
+      setQuoteFeedback('Quote source must be a safe HTTP or HTTPS URL.');
+      return;
+    }
     const item = {
       id: crypto.randomUUID(), supplier: supplier.trim() || 'Unnamed supplier', term: quoteTerm,
       unitPrice: price, currency, deliveryPoint: deliveryPoint.trim(), includesDuty,
       validUntil, capturedAt: new Date().toISOString(), sourceUrl: sourceUrl.trim(), notes: quoteNotes.trim(),
     };
-    updateActiveScenario({ ...activeScenario, quoteHistory: [...history, item], auditLog: [...(activeScenario.auditLog || []), { id: crypto.randomUUID(), at: item.capturedAt, action: 'Supplier quote captured', detail: `${item.supplier} ${item.term} quote: ${item.unitPrice} ${item.currency}/unit` }] });
+    updateActiveScenario({
+      ...activeScenario,
+      quoteHistory: [...history, item].slice(-500),
+      auditLog: appendAuditEntry(activeScenario.auditLog, {
+        id: crypto.randomUUID(), at: item.capturedAt, action: 'Supplier quote captured',
+        detail: `${item.supplier} ${item.term} quote: ${item.unitPrice} ${item.currency}/unit`,
+      }),
+    });
     setSupplier(''); setSourceUrl(''); setQuoteNotes('');
+    setQuoteFeedback('');
+  };
+
+  const removeQuote = (quoteId: string) => {
+    const quote = history.find(item => item.id === quoteId);
+    if (!quote) return;
+    updateActiveScenario({
+      ...activeScenario,
+      quoteHistory: history.filter(item => item.id !== quoteId),
+      auditLog: appendAuditEntry(activeScenario.auditLog, {
+        id: crypto.randomUUID(), at: new Date().toISOString(), action: 'Quote removed',
+        detail: `${quote.supplier} ${quote.term}`,
+      }),
+    });
   };
 
   const cifSavings = cifAnnualTotal - fobAnnualTotal;
@@ -234,7 +272,8 @@ export const IncotermsComparison: React.FC = () => {
           <input aria-label="Quote notes" value={quoteNotes} onChange={e => setQuoteNotes(e.target.value)} placeholder="Notes" className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700" />
           <button onClick={saveQuote} className="flex items-center justify-center gap-1 rounded-lg bg-brand-600 px-3 py-2 text-xs font-bold text-white"><Plus size={14} /> Save current quote</button>
         </div>
-        <ul className="mt-3 space-y-2">{history.map(quote => <li key={quote.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 dark:bg-slate-950 p-3 text-xs"><div><strong>{quote.supplier} · {quote.term}</strong><div className="text-slate-500">{formatCurrency(quote.unitPrice, quote.currency)} / unit · {quote.deliveryPoint || 'No delivery point'} · Duty {quote.includesDuty ? 'included' : 'excluded'} · Captured {new Date(quote.capturedAt).toLocaleDateString()}{quote.validUntil ? ` · Valid until ${quote.validUntil}` : ''}</div>{quote.sourceUrl && <a className="text-brand-600 underline" target="_blank" rel="noreferrer" href={quote.sourceUrl}>Source</a>}{quote.notes && <div className="text-slate-500">{quote.notes}</div>}</div><button aria-label={`Delete quote from ${quote.supplier}`} onClick={() => updateActiveScenario({ ...activeScenario, quoteHistory: history.filter(item => item.id !== quote.id), auditLog: [...(activeScenario.auditLog || []), { id: crypto.randomUUID(), at: new Date().toISOString(), action: 'Quote removed', detail: `${quote.supplier} ${quote.term}` }] })} className="text-red-500"><Trash2 size={14} /></button></li>)}</ul>
+        {quoteFeedback && <p className="mt-2 text-xs text-red-600" role="alert">{quoteFeedback}</p>}
+        <ul className="mt-3 space-y-2">{history.map(quote => <li key={quote.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 dark:bg-slate-950 p-3 text-xs"><div><strong>{quote.supplier} · {quote.term}</strong><div className="text-slate-500">{formatCurrency(quote.unitPrice, quote.currency)} / unit · {quote.deliveryPoint || 'No delivery point'} · Duty {quote.includesDuty ? 'included' : 'excluded'} · Captured {new Date(quote.capturedAt).toLocaleDateString()}{quote.validUntil ? ` · Valid until ${quote.validUntil}` : ''}</div>{quote.sourceUrl && <a className="text-brand-600 underline" target="_blank" rel="noreferrer" href={quote.sourceUrl}>Source</a>}{quote.notes && <div className="text-slate-500">{quote.notes}</div>}</div><button aria-label={`Delete quote from ${quote.supplier}`} onClick={() => removeQuote(quote.id)} className="text-red-500"><Trash2 size={14} /></button></li>)}</ul>
       </details>
     </div>
   );

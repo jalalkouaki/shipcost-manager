@@ -13,6 +13,15 @@ export interface ProductBase {
   cbm?: number; // per unit volume in cubic meters
   priceBreaks?: VolumeTier[]; // Supplier quantity discounts
   demandCvPct?: number; // daily demand coefficient of variation, percentage
+  hsCode?: string;
+  countryOfOrigin?: string;
+  importCountry?: string;
+  importDate?: string;
+  tariffVersion?: string;
+  tariffSource?: string;
+  cartonLengthCm?: number;
+  cartonWidthCm?: number;
+  cartonHeightCm?: number;
 }
 
 export interface SkuItem {
@@ -25,7 +34,24 @@ export interface SkuItem {
   dutyRate: number;
 }
 
-export interface LCLProfile {
+export interface ShippingProfileBase {
+  portDelayDays?: number;
+  portDelayVarianceDays?: number;
+  disruptionBufferDays?: number;
+  mode?: 'sea' | 'road' | 'rail' | 'air';
+  emissionsFactorKgPerTonneKm?: number;
+  emissionsFactorSource?: string;
+  emissionsMethodVersion?: string;
+  volumeCapacityCbm?: number;
+  maxPayloadKg?: number;
+  containerLengthCm?: number;
+  containerWidthCm?: number;
+  containerHeightCm?: number;
+  wmRatePerUnit?: number;
+  accessorialCharges?: AdditionalCharge[];
+}
+
+export interface LCLProfile extends ShippingProfileBase {
   id: string;
   type: 'lcl';
   name: string;
@@ -36,7 +62,7 @@ export interface LCLProfile {
   distanceKm?: number;
 }
 
-export interface FCLProfile {
+export interface FCLProfile extends ShippingProfileBase {
   id: string;
   type: 'fcl';
   name: string;
@@ -68,6 +94,39 @@ export interface Scenario {
   sources?: AssumptionSource[];
   quoteHistory?: QuoteRecord[];
   auditLog?: AuditEntry[];
+  tariffRules?: TariffRule[];
+  shipmentEvents?: ShipmentEvent[];
+}
+
+export interface AdditionalCharge {
+  id: string;
+  name: string;
+  amount: number;
+  basis: 'per_shipment' | 'per_unit' | 'annual';
+}
+
+export interface TariffRule {
+  id: string;
+  hsCode: string;
+  originCountry: string;
+  importCountry: string;
+  dutyRate: number;
+  validFrom: string;
+  validTo?: string;
+  version: string;
+  source: string;
+}
+
+export interface ShipmentEvent {
+  id: string;
+  shipmentId?: string;
+  eventType: string;
+  eventTime: string;
+  location?: string;
+  vessel?: string;
+  voyage?: string;
+  carrier?: string;
+  source: string;
 }
 
 export interface AssumptionSource {
@@ -76,7 +135,23 @@ export interface AssumptionSource {
   url: string;
   notes: string;
   addedAt: string;
+  assumption: AssumptionField;
 }
+
+export const ASSUMPTION_FIELDS = [
+  'General',
+  'Purchase cost',
+  'Import duty',
+  'Annual demand',
+  'Holding rate',
+  'Safety stock',
+  'Freight rate',
+  'Transit lead time',
+  'Container capacity',
+  'Supplier quote',
+] as const;
+
+export type AssumptionField = typeof ASSUMPTION_FIELDS[number];
 
 export interface QuoteRecord {
   id: string;
@@ -106,12 +181,16 @@ export interface CostCurvePoint {
   totalCost: number;
   purchaseCost: number;
   unitCostAtQ?: number;
+  accessorialChargesCost: number;
 }
 
 export interface CarbonMetrics {
   co2PerShipmentKg: number;
   annualCo2MetricTons: number;
   emissionRating: 'A+' | 'A' | 'B' | 'C' | 'D' | 'E';
+  factorKgPerTonneKm?: number;
+  factorSource?: string;
+  methodVersion?: string;
 }
 
 export interface StockoutMetrics {
@@ -136,6 +215,7 @@ export interface OptimizationResult {
   daysOfInventory: number;
   cashTiedUp: number;
   effectiveLandedCost: number;
+  accessorialChargesCost: number;
 
   // ESG & Risk Metrics
   carbon?: CarbonMetrics;

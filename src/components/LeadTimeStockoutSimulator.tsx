@@ -173,7 +173,7 @@ export const LeadTimeStockoutSimulator: React.FC = () => {
             <div>
               <span className="text-slate-500 block text-[11px]">Risk Mitigation:</span>
               <span className="font-bold text-slate-900 dark:text-slate-100">
-                {simulationResult.stockoutEvents === 0 ? 'Robust Buffer' : 'Add Buffer'}
+                {simulationResult.stockoutEvents === 0 ? 'No simulated stockouts' : 'Add Buffer'}
               </span>
             </div>
           </div>

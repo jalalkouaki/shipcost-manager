@@ -17,8 +17,8 @@ export function simulateReplenishment(
   seed = 42,
   demandCvPct = 20,
 ): StockoutSimulationResult {
-  const baseLeadTime = profile.leadTimeDays ?? (profile.type === 'fcl' ? 35 : 42);
-  const leadTimeStdDev = profile.leadTimeVarianceDays ?? (profile.type === 'fcl' ? 6 : 8);
+  const baseLeadTime = (profile.leadTimeDays ?? (profile.type === 'fcl' ? 35 : 42)) + (profile.portDelayDays ?? 0) + (profile.disruptionBufferDays ?? 0);
+  const leadTimeStdDev = Math.sqrt(Math.pow(profile.leadTimeVarianceDays ?? (profile.type === 'fcl' ? 6 : 8), 2) + Math.pow(profile.portDelayVarianceDays ?? 0, 2));
   const dailyDemand = annualDemand / 365;
   const dailyDemandStdDev = dailyDemand * Math.max(0, demandCvPct) / 100;
   let randomState = seed >>> 0;

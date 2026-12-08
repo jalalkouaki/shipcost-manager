@@ -27,4 +27,7 @@ __pycache__/
 *.njsproj
 *.sln
 *.sw?
+# Local environment files can contain credentials or private configuration.
 .env
+.env.*
+!.env.example

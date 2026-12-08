@@ -129,6 +129,7 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
   let sources: Scenario['sources'] = [];
   let quoteHistory: Scenario['quoteHistory'] = [];
   let auditLog: Scenario['auditLog'] = [];
+  let technicalData: { product?: Partial<ProductBase>; profiles?: ShippingProfile[]; tariffRules?: Scenario['tariffRules']; shipmentEvents?: Scenario['shipmentEvents'] } = {};
 
   let matchedAny = false;
 
@@ -203,6 +204,8 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
           try { quoteHistory = JSON.parse(valStr); } catch { return { success: false, error: 'Quote history data is malformed.' }; }
         } else if (k === 'auditlogjson') {
           try { auditLog = JSON.parse(valStr); } catch { return { success: false, error: 'Audit log data is malformed.' }; }
+        } else if (k === 'technicallogisticsjson') {
+          try { technicalData = JSON.parse(valStr); } catch { return { success: false, error: 'Technical logistics data is malformed.' }; }
         }
       }
     }
@@ -492,19 +495,23 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
     priceBreaks: product.priceBreaks || [],
   };
 
-  const finalProfiles = profiles.length > 0 ? profiles : DEFAULT_PROFILES;
+  const finalProfiles = Array.isArray(technicalData.profiles) && technicalData.profiles.length > 0
+    ? technicalData.profiles
+    : profiles.length > 0 ? profiles : DEFAULT_PROFILES;
 
   const scenario: Scenario = {
     id: `csv_imported_${Date.now()}`,
     schemaVersion: 2,
     name: scenarioName,
-    product: finalProduct,
+    product: { ...finalProduct, ...(technicalData.product || {}) },
     profiles: finalProfiles,
     secondarySkus,
     incotermQuotes: [],
     sources: Array.isArray(sources) ? sources.filter(item => item && typeof item.id === 'string' && typeof item.title === 'string' && typeof item.url === 'string').slice(0, 500) : [],
     quoteHistory: Array.isArray(quoteHistory) ? quoteHistory.filter(item => item && typeof item.id === 'string' && typeof item.supplier === 'string' && ['FOB', 'CIF', 'DDP'].includes(item.term) && Number.isFinite(item.unitPrice)).slice(0, 500) : [],
     auditLog: Array.isArray(auditLog) ? auditLog.filter(item => item && typeof item.id === 'string' && typeof item.action === 'string' && typeof item.detail === 'string').slice(-1000) : [],
+    tariffRules: Array.isArray(technicalData.tariffRules) ? technicalData.tariffRules : [],
+    shipmentEvents: Array.isArray(technicalData.shipmentEvents) ? technicalData.shipmentEvents : [],
   };
 
   const validationErrors = validateScenario(scenario);

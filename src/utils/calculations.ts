@@ -8,6 +8,7 @@ import type {
   CarbonMetrics,
   StockoutMetrics
 } from '../types';
+import { maxGridFitUnits } from './technicalLogistics.ts';
 
 /**
  * Returns the effective base unit cost at order quantity q based on price breaks.
@@ -43,25 +44,35 @@ export function calculateTotalCost(
   const ss = product.safetyStock;
 
   if (d === 0 || q <= 0) {
-    return { shippingCost: 0, holdingCost: 0, purchaseCost: 0, totalCost: 0, unitCostAtQ: baseCost };
+    return { shippingCost: 0, accessorialChargesCost: 0, holdingCost: 0, purchaseCost: 0, totalCost: 0, unitCostAtQ: baseCost };
   }
 
   let shippingCost = 0;
 
   if (profile.type === 'lcl') {
     const lcl = profile as LCLProfile;
-    shippingCost = (d / q) * lcl.fixedHandling + d * lcl.variablePerUnit;
+    shippingCost = (d / q) * lcl.fixedHandling + (profile.wmRatePerUnit ? 0 : d * lcl.variablePerUnit);
+    const volume = product.cartonLengthCm && product.cartonWidthCm && product.cartonHeightCm
+      ? product.cartonLengthCm * product.cartonWidthCm * product.cartonHeightCm / 1_000_000
+      : (product.cbm ?? 0.04);
+    if (profile.wmRatePerUnit && profile.wmRatePerUnit > 0) {
+      const chargeableWm = Math.max(volume, (product.weightKg ?? 2) / 1_000);
+      shippingCost += d * chargeableWm * profile.wmRatePerUnit;
+    }
   } else if (profile.type === 'fcl') {
     const fcl = profile as FCLProfile;
     // single container limit means Q <= capacity
     shippingCost = (d / q) * fcl.containerCost;
   }
 
+  const accessorialChargesCost = (profile.accessorialCharges || []).reduce((sum, charge) => sum +
+    (charge.basis === 'per_shipment' ? (d / q) * charge.amount : charge.basis === 'per_unit' ? d * charge.amount : charge.amount), 0);
+
   const holdingCost = (q / 2 + ss) * effectiveLandedCost * h;
   const purchaseCost = d * effectiveLandedCost;
-  const totalCost = shippingCost + holdingCost + purchaseCost;
+  const totalCost = shippingCost + accessorialChargesCost + holdingCost + purchaseCost;
 
-  return { shippingCost, holdingCost, purchaseCost, totalCost, unitCostAtQ: baseCost };
+  return { shippingCost, accessorialChargesCost, holdingCost, purchaseCost, totalCost, unitCostAtQ: baseCost };
 }
 
 /**
@@ -78,7 +89,8 @@ export function calculateCarbonMetrics(
   const shipmentWeightTons = (q * unitWeightKg) / 1000;
 
   // Emissions factor in kg CO2e per ton-km
-  const factor = profile.type === 'lcl' ? 0.018 : 0.012;
+  const indicativeFactors = { sea: profile.type === 'lcl' ? 0.018 : 0.012, road: 0.08, rail: 0.025, air: 0.65 };
+  const factor = profile.emissionsFactorKgPerTonneKm ?? indicativeFactors[profile.mode || 'sea'];
 
   const co2PerShipmentKg = shipmentWeightTons * distanceKm * factor;
   const annualShipments = q > 0 ? annualDemand / q : 0;
@@ -95,7 +107,10 @@ export function calculateCarbonMetrics(
   return {
     co2PerShipmentKg: Math.round(co2PerShipmentKg * 10) / 10,
     annualCo2MetricTons: Math.round(annualCo2MetricTons * 100) / 100,
-    emissionRating
+    emissionRating,
+    factorKgPerTonneKm: factor,
+    factorSource: profile.emissionsFactorSource || `Indicative built-in ${profile.mode || 'sea'} default; replace with carrier or GLEC data`,
+    methodVersion: profile.emissionsMethodVersion || 'Indicative model; not GLEC-verified',
   };
 }
 
@@ -109,8 +124,8 @@ export function calculateStockoutMetrics(
   safetyStock: number,
   demandCvPct = 20
 ): StockoutMetrics {
-  const leadTimeDays = profile.leadTimeDays ?? (profile.type === 'fcl' ? 35 : 42);
-  const leadTimeVarianceDays = profile.leadTimeVarianceDays ?? (profile.type === 'fcl' ? 6 : 8);
+  const leadTimeDays = (profile.leadTimeDays ?? (profile.type === 'fcl' ? 35 : 42)) + (profile.portDelayDays ?? 0) + (profile.disruptionBufferDays ?? 0);
+  const leadTimeVarianceDays = Math.sqrt(Math.pow(profile.leadTimeVarianceDays ?? (profile.type === 'fcl' ? 6 : 8), 2) + Math.pow(profile.portDelayVarianceDays ?? 0, 2));
 
   const dailyDemand = annualDemand / 365;
   const dailyDemandStdDev = dailyDemand * Math.max(0, demandCvPct) / 100;
@@ -175,6 +190,7 @@ export function findOptimalQ(
       daysOfInventory: 0,
       cashTiedUp: 0,
       effectiveLandedCost: initialLandedCost,
+      accessorialChargesCost: 0,
       costCurve: []
     };
   }
@@ -196,10 +212,27 @@ export function findOptimalQ(
         daysOfInventory: 0,
         cashTiedUp: 0,
         effectiveLandedCost: initialLandedCost,
+        accessorialChargesCost: 0,
         costCurve: []
       };
     }
-    maxQ = Math.min(d, capacity);
+    const volume = product.cartonLengthCm && product.cartonWidthCm && product.cartonHeightCm
+      ? product.cartonLengthCm * product.cartonWidthCm * product.cartonHeightCm / 1_000_000
+      : (product.cbm ?? 0.04);
+    const volumeLimit = profile.volumeCapacityCbm && volume > 0 ? Math.floor(profile.volumeCapacityCbm / volume) : Infinity;
+    const weightLimit = profile.maxPayloadKg && (product.weightKg ?? 2) > 0 ? Math.floor(profile.maxPayloadKg / (product.weightKg ?? 2)) : Infinity;
+    const geometricLimit = maxGridFitUnits(product, profile) ?? Infinity;
+    maxQ = Math.min(d, capacity, volumeLimit, weightLimit, geometricLimit);
+  }
+
+  if (maxQ < 1) {
+    return {
+      profileId: profile.id, optimalQ: 0, minTotalCost: 0, shippingCost: 0, accessorialChargesCost: 0,
+      holdingCost: 0, purchaseCost: 0, effectiveUnitCostAtQ: initialBaseCost, shipmentsPerYear: 0,
+      avgInventoryValue: 0, daysOfInventory: 0, cashTiedUp: 0, effectiveLandedCost: initialLandedCost, costCurve: [],
+      carbon: calculateCarbonMetrics(0, d, profile, product),
+      stockout: calculateStockoutMetrics(0, d, profile, product.safetyStock, product.demandCvPct ?? 20),
+    };
   }
 
   // Evaluate exact integer neighbors of the convex EOQ optimum in each
@@ -211,6 +244,8 @@ export function findOptimalQ(
   const fixedCost = profile.type === 'fcl'
     ? (profile as FCLProfile).containerCost
     : (profile as LCLProfile).fixedHandling;
+  const orderFixedCharges = (profile.accessorialCharges || []).filter(charge => charge.basis === 'per_shipment').reduce((sum, charge) => sum + charge.amount, 0);
+  const eoqFixedCost = fixedCost + orderFixedCharges;
   for (let i = 0; i < uniqueStarts.length; i++) {
     const start = uniqueStarts[i];
     const end = Math.min(maxQ, (uniqueStarts[i + 1] ?? (maxQ + 1)) - 1);
@@ -218,8 +253,8 @@ export function findOptimalQ(
     pointsSet.add(start);
     pointsSet.add(end);
     const effectiveCost = getUnitCostForQ(start, product) * (1 + (product.dutyRate || 0) / 100);
-    const eoq = h > 0 && fixedCost > 0
-      ? Math.sqrt((2 * d * fixedCost) / (effectiveCost * h))
+    const eoq = h > 0 && eoqFixedCost > 0
+      ? Math.sqrt((2 * d * eoqFixedCost) / (effectiveCost * h))
       : start;
     for (const q of [Math.floor(eoq), Math.ceil(eoq)]) {
       if (q >= start && q <= end) pointsSet.add(q);
@@ -242,6 +277,7 @@ export function findOptimalQ(
   let minTotalCost = Infinity;
   let optimalQ = 1;
   let optShippingCost = 0;
+  let optAccessorialCost = 0;
   let optHoldingCost = 0;
   let optPurchaseCost = 0;
   let optUnitCost = initialBaseCost;
@@ -249,19 +285,20 @@ export function findOptimalQ(
   const costCurve: CostCurvePoint[] = [];
 
   for (const q of sortedPoints) {
-    const { shippingCost, holdingCost, purchaseCost, totalCost, unitCostAtQ } = calculateTotalCost(
+    const { shippingCost, accessorialChargesCost, holdingCost, purchaseCost, totalCost, unitCostAtQ } = calculateTotalCost(
       q,
       profile,
       product,
       adjustedDemand
     );
 
-    costCurve.push({ q, shippingCost, holdingCost, purchaseCost, totalCost, unitCostAtQ });
+    costCurve.push({ q, shippingCost, accessorialChargesCost, holdingCost, purchaseCost, totalCost, unitCostAtQ });
 
     if (totalCost < minTotalCost) {
       minTotalCost = totalCost;
       optimalQ = q;
       optShippingCost = shippingCost;
+      optAccessorialCost = accessorialChargesCost;
       optHoldingCost = holdingCost;
       optPurchaseCost = purchaseCost;
       optUnitCost = unitCostAtQ || initialBaseCost;
@@ -290,6 +327,7 @@ export function findOptimalQ(
     daysOfInventory,
     cashTiedUp,
     effectiveLandedCost,
+    accessorialChargesCost: optAccessorialCost,
     carbon,
     stockout,
     costCurve

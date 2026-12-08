@@ -108,6 +108,7 @@ export const ResultsPanel: React.FC = () => {
                     <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 text-xs font-medium">Annual Purchase + Duty</span>
                     <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100 text-sm">{formatCurrency(res.purchaseCost)}</span>
                   </div>
+                  {res.accessorialChargesCost > 0 && <div className="flex justify-between items-center py-1 pl-5 text-xs"><span className="text-slate-500 dark:text-slate-400">Included surcharges and fees</span><span className="font-semibold tabular-nums">{formatCurrency(res.accessorialChargesCost)}</span></div>}
                   <div className="flex justify-between items-center py-1">
                     <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 text-xs font-medium">
                       <TrendingDown size={14} className="text-blue-500" /> Annual Freight Spend

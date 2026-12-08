@@ -3,7 +3,7 @@ const cors = require('cors');
 const { spawn, execFile } = require('child_process');
 const fs = require('fs');
 const path = require('path');
-const http = require('http');
+const { inspectVitePort } = require('./readiness.cjs');
 
 const app = express();
 const PORT = process.env.PORT || 9000;
@@ -151,22 +151,13 @@ function stopServer() {
   });
 }
 
-function isViteReady() {
-  return new Promise((resolve) => {
-    const request = http.get('http://127.0.0.1:5173', (response) => {
-      response.resume();
-      resolve(response.statusCode >= 200 && response.statusCode < 500);
-    });
-    request.setTimeout(600, () => { request.destroy(); resolve(false); });
-    request.on('error', () => resolve(false));
-  });
-}
-
 app.get('/status', async (req, res) => {
-  const ready = await isViteReady();
+  const portState = await inspectVitePort();
+  const ready = portState.ready;
   if (childProcess && ready) childStatus = 'online';
   else if (childProcess && childStatus === 'online') childStatus = 'starting';
-  const status = ready ? 'online' : childStatus;
+  const portConflict = portState.responding && !ready && !childProcess;
+  const status = ready ? 'online' : portConflict ? 'error' : childStatus;
   res.json({
     running: ready,
     managed: !!childProcess,
@@ -174,15 +165,21 @@ app.get('/status', async (req, res) => {
     url: ready ? 'http://localhost:5173' : null,
     title: config.websiteTitle,
     message: lastMessage,
-    error: childError,
+    error: portConflict ? 'Port 5173 is occupied by another local service, not the ShipCost app.' : childError,
   });
   // clear transient message after sending once
   if (lastMessage) lastMessage = '';
 });
 
 app.post('/start', async (req, res) => {
-  if (!childProcess && await isViteReady()) {
-    return res.status(409).json({ success: false, message: 'A web app is already responding on localhost:5173.' });
+  if (!childProcess) {
+    const portState = await inspectVitePort();
+    if (portState.ready) {
+      return res.status(409).json({ success: false, message: 'The ShipCost app is already responding on localhost:5173.' });
+    }
+    if (portState.responding) {
+      return res.status(409).json({ success: false, message: 'Port 5173 is occupied by another local service. Stop it or configure another port before starting ShipCost.' });
+    }
   }
   if (childProcess) {
     return res.status(409).json({ success: false, message: 'The web app is already starting or running.' });

@@ -18,7 +18,7 @@ export const CarbonFootprintESG: React.FC = () => {
             Scope 3 Transport Carbon Footprint & ESG Analysis
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            GLEC framework greenhouse gas emissions per order & annual corporate sustainability score
+            Indicative transport emissions per order with factor and method provenance
           </p>
         </div>
       </div>
@@ -73,6 +73,7 @@ export const CarbonFootprintESG: React.FC = () => {
                     </span>
                   </div>
                 </div>
+                <p className="text-[10px] text-slate-500 break-words">Factor: {c.factorKgPerTonneKm} kg CO₂e/tonne-km · {c.methodVersion} · {c.factorSource}</p>
               </div>
 
               <div className="pt-3 border-t border-slate-200/50 dark:border-slate-800/60 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
@@ -91,8 +92,7 @@ export const CarbonFootprintESG: React.FC = () => {
       <div className="mt-4 p-3 bg-slate-50 dark:bg-slate-950/40 rounded-xl border border-slate-200/60 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
         <Info size={14} className="shrink-0 text-slate-400" />
         <span>
-          GLEC-compliant Scope 3 emissions factors: Ocean FCL (~0.012 kg CO₂e/ton-km), Ocean LCL (~0.018 kg CO₂e/ton-km).
-          Integrated with corporate CSRD sustainability disclosures.
+          These estimates are not a verified GLEC/ISO 14083 inventory. Each profile can use a documented factor and method version; built-in values are indicative defaults. No regulatory disclosure integration is provided.
         </span>
       </div>
     </div>

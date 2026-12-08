@@ -283,9 +283,9 @@ export function serializeScenarioCsv({ activeScenario, results, settings }: Expo
   // Section 1: Scenario & Product Configuration
   sections.push('# SHIPCOST SCENARIO CONFIGURATION');
   sections.push('Parameter,Value');
-  sections.push(`Scenario Name,"${activeScenario.name.replace(/"/g, '""')}"`);
+  sections.push(`Scenario Name,${csvTextCell(activeScenario.name)}`);
   sections.push(`Scenario Schema Version,${activeScenario.schemaVersion || 2}`);
-  sections.push(`Currency,"${currency}"`);
+  sections.push(`Currency,${csvTextCell(currency)}`);
   sections.push(`Base Unit Cost,${p.unitCost}`);
   sections.push(`Annual Demand,${p.annualDemand}`);
   sections.push(`Import Tariff Rate,${p.dutyRate || 0}`);
@@ -294,10 +294,11 @@ export function serializeScenarioCsv({ activeScenario, results, settings }: Expo
   sections.push(`Weight Kg,${p.weightKg || 2.0}`);
   sections.push(`CBM,${p.cbm || 0.04}`);
   sections.push(`Demand CV Pct,${p.demandCvPct ?? 20}`);
-  sections.push(`Price Breaks JSON,"${JSON.stringify(p.priceBreaks || []).replace(/"/g, '""')}"`);
-  sections.push(`Assumption Sources JSON,"${JSON.stringify(activeScenario.sources || []).replace(/"/g, '""')}"`);
-  sections.push(`Quote History JSON,"${JSON.stringify(activeScenario.quoteHistory || []).replace(/"/g, '""')}"`);
-  sections.push(`Audit Log JSON,"${JSON.stringify(activeScenario.auditLog || []).replace(/"/g, '""')}"`);
+  sections.push(`Price Breaks JSON,${csvTextCell(JSON.stringify(p.priceBreaks || []))}`);
+  sections.push(`Assumption Sources JSON,${csvTextCell(JSON.stringify(activeScenario.sources || []))}`);
+  sections.push(`Quote History JSON,${csvTextCell(JSON.stringify(activeScenario.quoteHistory || []))}`);
+  sections.push(`Audit Log JSON,${csvTextCell(JSON.stringify(activeScenario.auditLog || []))}`);
+  sections.push(`Technical Logistics JSON,${csvTextCell(JSON.stringify({ product: { hsCode: p.hsCode, countryOfOrigin: p.countryOfOrigin, importCountry: p.importCountry, importDate: p.importDate, tariffVersion: p.tariffVersion, tariffSource: p.tariffSource, cartonLengthCm: p.cartonLengthCm, cartonWidthCm: p.cartonWidthCm, cartonHeightCm: p.cartonHeightCm }, profiles: activeScenario.profiles, tariffRules: activeScenario.tariffRules || [], shipmentEvents: activeScenario.shipmentEvents || [] }))}`);
 
   // Section 2: Shipping Profiles
   sections.push('');
@@ -306,8 +307,8 @@ export function serializeScenarioCsv({ activeScenario, results, settings }: Expo
   activeScenario.profiles.forEach((prof: any) => {
     const isFcl = prof.type === 'fcl';
     sections.push([
-      `"${prof.name.replace(/"/g, '""')}"`,
-      prof.type,
+      csvTextCell(prof.name),
+      csvTextCell(prof.type),
       isFcl ? 0 : (prof.fixedHandling || 0),
       isFcl ? 0 : (prof.variablePerUnit || 0),
       isFcl ? (prof.containerCost || 0) : 0,
@@ -325,7 +326,7 @@ export function serializeScenarioCsv({ activeScenario, results, settings }: Expo
     sections.push('SKU Name,Annual Demand,Unit Cost,CBM,Weight Kg,Duty Rate');
     activeScenario.secondarySkus.forEach((sku: any) => {
       sections.push([
-        `"${sku.name.replace(/"/g, '""')}"`,
+        csvTextCell(sku.name),
         sku.annualDemand || 0,
         sku.unitCost || 0,
         sku.cbm || 0,
@@ -357,7 +358,7 @@ export function serializeScenarioCsv({ activeScenario, results, settings }: Expo
     const res = results[prof.id];
     if (!res) return;
     sections.push([
-      `"${prof.name.replace(/"/g, '""')}"`,
+      csvTextCell(prof.name),
       res.optimalQ,
       res.minTotalCost.toFixed(2),
       res.shippingCost.toFixed(2),
@@ -373,6 +374,13 @@ export function serializeScenarioCsv({ activeScenario, results, settings }: Expo
   });
 
   return sections.join('\n');
+}
+
+/** Quote CSV text and neutralize formula-leading content for spreadsheet apps. */
+function csvTextCell(value: unknown): string {
+  const text = String(value ?? '');
+  const safeText = /^[\u0000-\u0020]*[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${safeText.replace(/"/g, '""')}"`;
 }
 
 export function exportToCSV(context: ExportContext) {
