@@ -43,7 +43,7 @@ export function calculateTotalCost(
   const ss = product.safetyStock;
 
   if (d === 0 || q <= 0) {
-    return { shippingCost: 0, holdingCost: 0, totalCost: 0, unitCostAtQ: baseCost };
+    return { shippingCost: 0, holdingCost: 0, purchaseCost: 0, totalCost: 0, unitCostAtQ: baseCost };
   }
 
   let shippingCost = 0;
@@ -58,9 +58,10 @@ export function calculateTotalCost(
   }
 
   const holdingCost = (q / 2 + ss) * effectiveLandedCost * h;
-  const totalCost = shippingCost + holdingCost;
+  const purchaseCost = d * effectiveLandedCost;
+  const totalCost = shippingCost + holdingCost + purchaseCost;
 
-  return { shippingCost, holdingCost, totalCost, unitCostAtQ: baseCost };
+  return { shippingCost, holdingCost, purchaseCost, totalCost, unitCostAtQ: baseCost };
 }
 
 /**
@@ -72,8 +73,8 @@ export function calculateCarbonMetrics(
   profile: ShippingProfile,
   product: ProductBase
 ): CarbonMetrics {
-  const distanceKm = profile.distanceKm || 11000; // Trans-Pacific/Atlantic baseline
-  const unitWeightKg = product.weightKg || 2.0; // default 2kg if unstated
+  const distanceKm = profile.distanceKm ?? 11000; // Trans-Pacific/Atlantic baseline
+  const unitWeightKg = product.weightKg ?? 2.0; // default 2kg if unstated
   const shipmentWeightTons = (q * unitWeightKg) / 1000;
 
   // Emissions factor in kg CO2e per ton-km
@@ -102,16 +103,17 @@ export function calculateCarbonMetrics(
  * Calculates transit lead time stockout risk and recommended safety buffer.
  */
 export function calculateStockoutMetrics(
-  _q: number,
+  q: number,
   annualDemand: number,
   profile: ShippingProfile,
-  safetyStock: number
+  safetyStock: number,
+  demandCvPct = 20
 ): StockoutMetrics {
-  const leadTimeDays = profile.leadTimeDays || (profile.type === 'fcl' ? 35 : 42);
-  const leadTimeVarianceDays = profile.leadTimeVarianceDays || (profile.type === 'fcl' ? 6 : 8);
+  const leadTimeDays = profile.leadTimeDays ?? (profile.type === 'fcl' ? 35 : 42);
+  const leadTimeVarianceDays = profile.leadTimeVarianceDays ?? (profile.type === 'fcl' ? 6 : 8);
 
   const dailyDemand = annualDemand / 365;
-  const dailyDemandStdDev = dailyDemand * 0.20; // 20% CV demand variability
+  const dailyDemandStdDev = dailyDemand * Math.max(0, demandCvPct) / 100;
 
   // Combined lead time demand variance: Var(LTD) = L * Var(D) + D^2 * Var(L)
   const ltdVariance =
@@ -124,21 +126,29 @@ export function calculateStockoutMetrics(
   const reorderPoint = Math.round(dailyDemand * leadTimeDays + safetyStock);
 
   // Current Z-score of user's safety stock
-  const zScore = ltdStdDev > 0 ? (safetyStock - 0) / ltdStdDev : 3;
-
-  // Normal CDF approximation: P(Z <= z)
-  const cdf = 1 / (1 + Math.exp(-1.702 * zScore));
-  const stockoutProbabilityPct = Math.max(0.2, Math.min(99.0, (1 - cdf) * 100));
-
-  // Expected fill rate
-  const cycleServiceLevel = Math.max(50.0, Math.min(99.9, (1 - stockoutProbabilityPct / 100) * 100));
+  const zScore = ltdStdDev > 0 ? safetyStock / ltdStdDev : 8;
+  const cdf = normalCdf(zScore);
+  const stockoutProbabilityPct = Math.max(0, Math.min(100, (1 - cdf) * 100));
+  // Expected units short per replenishment cycle, divided by order quantity.
+  const density = Math.exp(-0.5 * zScore * zScore) / Math.sqrt(2 * Math.PI);
+  const expectedShortage = ltdStdDev * Math.max(0, density - zScore * (1 - cdf));
+  const fillRate = q > 0 ? Math.max(0, Math.min(100, (1 - expectedShortage / q) * 100)) : 0;
 
   return {
     recommendedSafetyStock,
     stockoutProbabilityPct: Math.round(stockoutProbabilityPct * 10) / 10,
-    simulatedFillRatePct: Math.round(cycleServiceLevel * 10) / 10,
+    simulatedFillRatePct: Math.round(fillRate * 10) / 10,
     reorderPoint
   };
+}
+
+function normalCdf(x: number): number {
+  // Abramowitz–Stegun 7.1.26 approximation; absolute error is under 8e-8.
+  const sign = x < 0 ? -1 : 1;
+  const z = Math.abs(x) / Math.sqrt(2);
+  const t = 1 / (1 + 0.3275911 * z);
+  const erf = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-z * z);
+  return 0.5 * (1 + sign * erf);
 }
 
 export function findOptimalQ(
@@ -158,6 +168,7 @@ export function findOptimalQ(
       minTotalCost: 0,
       shippingCost: 0,
       holdingCost: 0,
+      purchaseCost: 0,
       effectiveUnitCostAtQ: initialBaseCost,
       shipmentsPerYear: 0,
       avgInventoryValue: 0,
@@ -178,6 +189,7 @@ export function findOptimalQ(
         minTotalCost: 0,
         shippingCost: 0,
         holdingCost: 0,
+        purchaseCost: 0,
         effectiveUnitCostAtQ: initialBaseCost,
         shipmentsPerYear: 0,
         avgInventoryValue: 0,
@@ -190,52 +202,38 @@ export function findOptimalQ(
     maxQ = Math.min(d, capacity);
   }
 
-  // Generate evaluation points
+  // Evaluate exact integer neighbors of the convex EOQ optimum in each
+  // price tier, plus tier edges. This avoids missing the optimum on a coarse grid.
   const pointsSet = new Set<number>();
-  pointsSet.add(1);
-  pointsSet.add(maxQ);
-
-  // Add all price break minimums within valid range
-  if (product.priceBreaks) {
-    for (const tier of product.priceBreaks) {
-      if (tier.minQty >= 1 && tier.minQty <= maxQ) {
-        pointsSet.add(tier.minQty);
-        if (tier.minQty > 1) pointsSet.add(tier.minQty - 1);
-      }
+  const starts = [1, ...(product.priceBreaks || []).map(t => Math.ceil(t.minQty))]
+    .filter(q => q >= 1 && q <= maxQ).sort((a, b) => a - b);
+  const uniqueStarts = [...new Set(starts)];
+  const fixedCost = profile.type === 'fcl'
+    ? (profile as FCLProfile).containerCost
+    : (profile as LCLProfile).fixedHandling;
+  for (let i = 0; i < uniqueStarts.length; i++) {
+    const start = uniqueStarts[i];
+    const end = Math.min(maxQ, (uniqueStarts[i + 1] ?? (maxQ + 1)) - 1);
+    if (start > end) continue;
+    pointsSet.add(start);
+    pointsSet.add(end);
+    const effectiveCost = getUnitCostForQ(start, product) * (1 + (product.dutyRate || 0) / 100);
+    const eoq = h > 0 && fixedCost > 0
+      ? Math.sqrt((2 * d * fixedCost) / (effectiveCost * h))
+      : start;
+    for (const q of [Math.floor(eoq), Math.ceil(eoq)]) {
+      if (q >= start && q <= end) pointsSet.add(q);
     }
   }
-
+  // Keep a representative curve for charts and review tables; exact EOQ and
+  // price-tier boundary candidates above remain included in this set.
   if (maxQ <= 200) {
-    for (let i = 1; i <= maxQ; i++) {
-      pointsSet.add(i);
-    }
+    for (let q = 1; q <= maxQ; q++) pointsSet.add(q);
   } else {
-    const numPoints = 200;
-    const logMin = Math.log(1);
+    const sampleCount = 200;
     const logMax = Math.log(maxQ);
-    const step = (logMax - logMin) / (numPoints - 1);
-
-    for (let i = 0; i < numPoints; i++) {
-      const q = Math.round(Math.exp(logMin + i * step));
-      if (q >= 1 && q <= maxQ) {
-        pointsSet.add(q);
-      }
-    }
-
-    // Add unconstrained classical EOQs as reference points
-    if (h > 0) {
-      const costForEoq = initialLandedCost;
-      if (profile.type === 'fcl') {
-        const fcl = profile as FCLProfile;
-        const eoq = Math.round(Math.sqrt((2 * d * fcl.containerCost) / (costForEoq * h)));
-        if (eoq >= 1 && eoq <= maxQ) pointsSet.add(eoq);
-      } else {
-        const lcl = profile as LCLProfile;
-        if (lcl.fixedHandling > 0) {
-          const eoq = Math.round(Math.sqrt((2 * d * lcl.fixedHandling) / (costForEoq * h)));
-          if (eoq >= 1 && eoq <= maxQ) pointsSet.add(eoq);
-        }
-      }
+    for (let i = 0; i < sampleCount; i++) {
+      pointsSet.add(Math.max(1, Math.min(maxQ, Math.round(Math.exp(logMax * i / (sampleCount - 1))))));
     }
   }
 
@@ -245,25 +243,27 @@ export function findOptimalQ(
   let optimalQ = 1;
   let optShippingCost = 0;
   let optHoldingCost = 0;
+  let optPurchaseCost = 0;
   let optUnitCost = initialBaseCost;
 
   const costCurve: CostCurvePoint[] = [];
 
   for (const q of sortedPoints) {
-    const { shippingCost, holdingCost, totalCost, unitCostAtQ } = calculateTotalCost(
+    const { shippingCost, holdingCost, purchaseCost, totalCost, unitCostAtQ } = calculateTotalCost(
       q,
       profile,
       product,
       adjustedDemand
     );
 
-    costCurve.push({ q, shippingCost, holdingCost, totalCost, unitCostAtQ });
+    costCurve.push({ q, shippingCost, holdingCost, purchaseCost, totalCost, unitCostAtQ });
 
     if (totalCost < minTotalCost) {
       minTotalCost = totalCost;
       optimalQ = q;
       optShippingCost = shippingCost;
       optHoldingCost = holdingCost;
+      optPurchaseCost = purchaseCost;
       optUnitCost = unitCostAtQ || initialBaseCost;
     }
   }
@@ -275,7 +275,7 @@ export function findOptimalQ(
   const cashTiedUp = (optimalQ / 2) * effectiveLandedCost;
 
   const carbon = calculateCarbonMetrics(optimalQ, d, profile, product);
-  const stockout = calculateStockoutMetrics(optimalQ, d, profile, product.safetyStock);
+  const stockout = calculateStockoutMetrics(optimalQ, d, profile, product.safetyStock, product.demandCvPct ?? 20);
 
   return {
     profileId: profile.id,
@@ -283,6 +283,7 @@ export function findOptimalQ(
     minTotalCost,
     shippingCost: optShippingCost,
     holdingCost: optHoldingCost,
+    purchaseCost: optPurchaseCost,
     effectiveUnitCostAtQ: optUnitCost,
     shipmentsPerYear,
     avgInventoryValue,

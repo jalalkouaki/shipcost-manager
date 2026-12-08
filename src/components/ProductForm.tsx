@@ -22,6 +22,7 @@ export const ProductForm: React.FC = () => {
     if (val < 0) val = 0;
 
     if (name === 'dutyRate' && val > 500) val = 500;
+    if (name === 'demandCvPct' && val > 300) val = 300;
 
     if (name === 'annualDemand' || name === 'safetyStock') {
       val = Math.round(val);
@@ -198,6 +199,12 @@ export const ProductForm: React.FC = () => {
             placeholder="2.0"
             className={inputClass}
           />
+        </div>
+
+        <div>
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 uppercase tracking-wider">Daily Demand Variability (CV %)</label>
+          <input type="number" name="demandCvPct" min="0" max="300" step="1" value={product.demandCvPct ?? 20} onChange={handleChange} className={inputClass} />
+          <p className="mt-1 text-[10px] text-slate-400">Used by lead-time demand risk estimates and simulation.</p>
         </div>
       </div>
 

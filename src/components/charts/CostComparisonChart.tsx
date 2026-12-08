@@ -13,6 +13,7 @@ export const CostComparisonChart: React.FC = () => {
     const res = results[p.id];
     return {
       name: p.name,
+      'Purchase + Duty': res?.purchaseCost || 0,
       'Freight Spend': res?.shippingCost || 0,
       'Holding Cost': res?.holdingCost || 0,
     };
@@ -32,7 +33,7 @@ export const CostComparisonChart: React.FC = () => {
               Annual Cost Breakdown Comparison
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Stacked freight spend vs. inventory carrying cost
+              Purchase and duty, freight, and inventory carrying cost
             </p>
           </div>
         </div>
@@ -77,7 +78,8 @@ export const CostComparisonChart: React.FC = () => {
             <Legend
               wrapperStyle={{ paddingTop: '16px', fontSize: '12px', fontWeight: 500 }}
             />
-            <Bar dataKey="Freight Spend" stackId="a" fill="#2563eb" radius={[0, 0, 6, 6]} maxBarSize={56} />
+            <Bar dataKey="Purchase + Duty" stackId="a" fill="#7c3aed" radius={[0, 0, 0, 0]} maxBarSize={56} />
+            <Bar dataKey="Freight Spend" stackId="a" fill="#2563eb" radius={[0, 0, 0, 0]} maxBarSize={56} />
             <Bar dataKey="Holding Cost" stackId="a" fill="#059669" radius={[6, 6, 0, 0]} maxBarSize={56} />
           </BarChart>
         </ResponsiveContainer>

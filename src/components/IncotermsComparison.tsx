@@ -1,16 +1,25 @@
 import React, { useState } from 'react';
 import { useScenario } from '../context/ScenarioContext';
-import { Landmark, CheckCircle2 } from 'lucide-react';
+import { Landmark, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { formatCurrency } from '../utils/format';
 
 export const IncotermsComparison: React.FC = () => {
-  const { activeScenario, results, isAnalysisFresh, settings } = useScenario();
+  const { activeScenario, results, isAnalysisFresh, settings, updateActiveScenario } = useScenario();
   const [cifSupplierQuote, setCifSupplierQuote] = useState<number>(0);
   const [ddpSupplierQuote, setDdpSupplierQuote] = useState<number>(0);
+  const [quoteTerm, setQuoteTerm] = useState<'FOB' | 'CIF' | 'DDP'>('CIF');
+  const [supplier, setSupplier] = useState('');
+  const [deliveryPoint, setDeliveryPoint] = useState('');
+  const [sourceUrl, setSourceUrl] = useState('');
+  const [includesDuty, setIncludesDuty] = useState(false);
+  const [validUntil, setValidUntil] = useState('');
+  const [quoteNotes, setQuoteNotes] = useState('');
 
   if (!activeScenario || !isAnalysisFresh || Object.keys(results).length === 0) return null;
 
   const currency = settings.currency || 'MAD';
+  const history = activeScenario.quoteHistory || [];
+  const latestQuote = (term: 'CIF' | 'DDP') => history.filter(q => q.term === term && q.currency === currency).at(-1);
   const bestProfile = activeScenario.profiles.reduce((best: any, p: any) => {
     const res = results[p.id];
     if (!res) return best;
@@ -19,16 +28,35 @@ export const IncotermsComparison: React.FC = () => {
   }, null);
 
   const bestRes = bestProfile ? results[bestProfile.id] : null;
+  const scenarioProduct = activeScenario.product;
   const fobLandedUnitCost = bestRes?.effectiveLandedCost || 0;
   const annualDemand = activeScenario.product.annualDemand;
 
   // Initialize defaults if unset
-  const effectiveCif = cifSupplierQuote > 0 ? cifSupplierQuote : Math.round(fobLandedUnitCost * 1.08 * 100) / 100;
-  const effectiveDdp = ddpSupplierQuote > 0 ? ddpSupplierQuote : Math.round(fobLandedUnitCost * 1.15 * 100) / 100;
+  const freightPerUnit = annualDemand > 0 ? (bestRes?.shippingCost || 0) / annualDemand : 0;
+  const effectiveCif = cifSupplierQuote > 0 ? cifSupplierQuote : latestQuote('CIF')?.unitPrice ?? Math.round((fobLandedUnitCost + freightPerUnit) * 1.08 * 100) / 100;
+  const effectiveDdp = ddpSupplierQuote > 0 ? ddpSupplierQuote : latestQuote('DDP')?.unitPrice ?? Math.round((fobLandedUnitCost + freightPerUnit) * 1.15 * 100) / 100;
 
-  const fobAnnualTotal = fobLandedUnitCost * annualDemand;
-  const cifAnnualTotal = effectiveCif * annualDemand;
-  const ddpAnnualTotal = effectiveDdp * annualDemand;
+  const cifAnnualTotal = quoteAnnualCost(effectiveCif, latestQuote('CIF')?.includesDuty ?? false);
+  const ddpAnnualTotal = quoteAnnualCost(effectiveDdp, latestQuote('DDP')?.includesDuty ?? true);
+  const fobAnnualTotal = bestRes?.minTotalCost || fobLandedUnitCost * annualDemand;
+
+  function quoteAnnualCost(unitPrice: number, dutyIncluded: boolean) {
+    const effectivePrice = unitPrice * (dutyIncluded ? 1 : 1 + (scenarioProduct.dutyRate || 0) / 100);
+    const q = bestRes?.optimalQ || 0;
+    return effectivePrice * annualDemand + (q / 2 + scenarioProduct.safetyStock) * effectivePrice * scenarioProduct.holdingRate / 100;
+  }
+
+  const saveQuote = () => {
+    const price = quoteTerm === 'CIF' ? effectiveCif : quoteTerm === 'DDP' ? effectiveDdp : fobLandedUnitCost;
+    const item = {
+      id: crypto.randomUUID(), supplier: supplier.trim() || 'Unnamed supplier', term: quoteTerm,
+      unitPrice: price, currency, deliveryPoint: deliveryPoint.trim(), includesDuty,
+      validUntil, capturedAt: new Date().toISOString(), sourceUrl: sourceUrl.trim(), notes: quoteNotes.trim(),
+    };
+    updateActiveScenario({ ...activeScenario, quoteHistory: [...history, item], auditLog: [...(activeScenario.auditLog || []), { id: crypto.randomUUID(), at: item.capturedAt, action: 'Supplier quote captured', detail: `${item.supplier} ${item.term} quote: ${item.unitPrice} ${item.currency}/unit` }] });
+    setSupplier(''); setSourceUrl(''); setQuoteNotes('');
+  };
 
   const cifSavings = cifAnnualTotal - fobAnnualTotal;
   const ddpSavings = ddpAnnualTotal - fobAnnualTotal;
@@ -192,6 +220,22 @@ export const IncotermsComparison: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <details className="mt-5 border-t border-slate-200 dark:border-slate-800 pt-4">
+        <summary className="cursor-pointer text-xs font-bold">Quote history and evidence ({history.length})</summary>
+        <p className="mt-2 text-xs text-slate-500">Save each supplier quote with its delivery point, duty basis, expiry, and source for an auditable comparison.</p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mt-3">
+          <select value={quoteTerm} onChange={e => setQuoteTerm(e.target.value as typeof quoteTerm)} className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700"><option value="FOB">FOB</option><option value="CIF">CIF</option><option value="DDP">DDP</option></select>
+          <input aria-label="Supplier" value={supplier} onChange={e => setSupplier(e.target.value)} placeholder="Supplier" className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700" />
+          <input aria-label="Delivery point" value={deliveryPoint} onChange={e => setDeliveryPoint(e.target.value)} placeholder="Named delivery point" className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700" />
+          <input aria-label="Quote source URL" type="url" value={sourceUrl} onChange={e => setSourceUrl(e.target.value)} placeholder="Source URL" className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700" />
+          <input aria-label="Quote expiry" type="date" value={validUntil} onChange={e => setValidUntil(e.target.value)} className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700" />
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={includesDuty} onChange={e => setIncludesDuty(e.target.checked)} /> Quote includes import duty</label>
+          <input aria-label="Quote notes" value={quoteNotes} onChange={e => setQuoteNotes(e.target.value)} placeholder="Notes" className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700" />
+          <button onClick={saveQuote} className="flex items-center justify-center gap-1 rounded-lg bg-brand-600 px-3 py-2 text-xs font-bold text-white"><Plus size={14} /> Save current quote</button>
+        </div>
+        <ul className="mt-3 space-y-2">{history.map(quote => <li key={quote.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 dark:bg-slate-950 p-3 text-xs"><div><strong>{quote.supplier} · {quote.term}</strong><div className="text-slate-500">{formatCurrency(quote.unitPrice, quote.currency)} / unit · {quote.deliveryPoint || 'No delivery point'} · Duty {quote.includesDuty ? 'included' : 'excluded'} · Captured {new Date(quote.capturedAt).toLocaleDateString()}{quote.validUntil ? ` · Valid until ${quote.validUntil}` : ''}</div>{quote.sourceUrl && <a className="text-brand-600 underline" target="_blank" rel="noreferrer" href={quote.sourceUrl}>Source</a>}{quote.notes && <div className="text-slate-500">{quote.notes}</div>}</div><button aria-label={`Delete quote from ${quote.supplier}`} onClick={() => updateActiveScenario({ ...activeScenario, quoteHistory: history.filter(item => item.id !== quote.id), auditLog: [...(activeScenario.auditLog || []), { id: crypto.randomUUID(), at: new Date().toISOString(), action: 'Quote removed', detail: `${quote.supplier} ${quote.term}` }] })} className="text-red-500"><Trash2 size={14} /></button></li>)}</ul>
+      </details>
     </div>
   );
 };

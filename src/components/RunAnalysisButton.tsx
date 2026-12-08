@@ -1,31 +1,16 @@
 import React from 'react';
 import { useScenario } from '../context/ScenarioContext';
 import { Play, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
+import { validateScenario } from '../utils/scenarioValidation';
 
 export const RunAnalysisButton: React.FC = () => {
   const { activeScenario, isAnalysisFresh, runAnalysis } = useScenario();
 
   if (!activeScenario) return null;
 
-  const { product, profiles } = activeScenario;
-
-  // Validation logic
-  let isValid = true;
-  let invalidReason = '';
-
-  if (product.unitCost <= 0) { isValid = false; invalidReason = 'Unit cost must be > 0'; }
-  else if (product.annualDemand <= 0) { isValid = false; invalidReason = 'Annual demand must be > 0'; }
-  else if (product.holdingRate <= 0) { isValid = false; invalidReason = 'Holding rate must be > 0'; }
-  else if (profiles.length === 0) { isValid = false; invalidReason = 'Add at least one shipping profile'; }
-  else {
-    for (const p of profiles) {
-      if (p.type === 'fcl' && (p as any).capacity <= 0) {
-        isValid = false;
-        invalidReason = `FCL Profile "${p.name}" must have capacity > 0`;
-        break;
-      }
-    }
-  }
+  const validationErrors = validateScenario(activeScenario);
+  const isValid = validationErrors.length === 0;
+  const invalidReason = validationErrors[0] || '';
 
   return (
     <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm transition-colors mt-6 flex flex-col items-center justify-center relative">

@@ -162,6 +162,18 @@ export const ShippingProfilesForm: React.FC = () => {
                   </div>
                 </>
               )}
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">Trade Lane Distance (km)</label>
+                <input type="number" min="1" step="100" value={profile.distanceKm ?? 11000} onChange={e => updateProfile(profile.id, { distanceKm: Math.max(1, parseFloat(e.target.value) || 1) })} className={inputClass} />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">Lead Time (days)</label>
+                <input type="number" min="1" step="1" value={profile.leadTimeDays ?? (profile.type === 'fcl' ? 35 : 42)} onChange={e => updateProfile(profile.id, { leadTimeDays: Math.max(1, parseFloat(e.target.value) || 1) })} className={inputClass} />
+              </div>
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">Lead Time Standard Deviation (days)</label>
+                <input type="number" min="0" step="1" value={profile.leadTimeVarianceDays ?? (profile.type === 'fcl' ? 6 : 8)} onChange={e => updateProfile(profile.id, { leadTimeVarianceDays: Math.max(0, parseFloat(e.target.value) || 0) })} className={inputClass} />
+              </div>
             </div>
           </div>
         ))}

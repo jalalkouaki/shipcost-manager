@@ -10,7 +10,8 @@ import {
   MousePointerClick,
   AlertCircle,
   CheckCircle2,
-  X
+  X,
+  Share2
 } from 'lucide-react';
 import { useScenario, ScenarioProvider } from './context/ScenarioContext';
 import { parseCsvToScenario } from './utils/csvImporter';
@@ -29,6 +30,8 @@ import { ExportButtons } from './components/ExportButtons';
 import { LeadTimeStockoutSimulator } from './components/LeadTimeStockoutSimulator';
 import { CarbonFootprintESG } from './components/CarbonFootprintESG';
 import { IncotermsComparison } from './components/IncotermsComparison';
+import { ScenarioSourcesPanel } from './components/ScenarioSourcesPanel';
+import { ScenarioComparison } from './components/ScenarioComparison';
 
 const Dashboard = () => {
   const {
@@ -38,7 +41,8 @@ const Dashboard = () => {
     createScenario,
     deleteScenario,
     isAnalysisFresh,
-    importScenario
+    importScenario,
+    shareActiveScenario
   } = useScenario();
 
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -56,6 +60,14 @@ const Dashboard = () => {
     type: 'success' | 'error';
     message: string;
   } | null>(null);
+  const [shareNotice, setShareNotice] = useState('');
+
+  const handleShare = async () => {
+    const link = await shareActiveScenario();
+    if (!link) return;
+    setShareNotice(navigator.clipboard ? 'Share link copied' : link);
+    setTimeout(() => setShareNotice(''), 6000);
+  };
 
   useEffect(() => {
     const root = document.documentElement;
@@ -188,6 +200,10 @@ const Dashboard = () => {
                   <span>Import</span>
                 </button>
 
+                <button onClick={handleShare} className="text-xs flex items-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 transition-colors cursor-pointer font-semibold" title="Copy a shareable scenario link">
+                  <Share2 size={13} className="mr-1" /> Share
+                </button>
+
                 <button
                   onClick={() => deleteScenario(activeScenarioId)}
                   className="text-xs flex items-center text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 p-1.5 rounded-lg transition-colors cursor-pointer"
@@ -222,6 +238,7 @@ const Dashboard = () => {
       </header>
 
       {/* CSV Import Notification Banner */}
+      {shareNotice && <div role="status" className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 mt-3 text-xs text-brand-700 dark:text-brand-300">{shareNotice}</div>}
       {importNotification && (
         <div className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 mt-4 animate-in fade-in slide-in-from-top-2 duration-150 print:hidden">
           <div
@@ -266,6 +283,7 @@ const Dashboard = () => {
             <ShippingProfilesForm />
             <SensitivitySlider />
             <MultiSkuConsolidation />
+            <ScenarioSourcesPanel />
             <RunAnalysisButton />
           </div>
 
@@ -288,6 +306,7 @@ const Dashboard = () => {
 
                 {/* Primary Results */}
                 <ResultsPanel />
+                <ScenarioComparison />
 
                 {/* Charts */}
                 <div className="grid grid-cols-1 2xl:grid-cols-2 gap-6 mt-6">

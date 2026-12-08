@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { useScenario } from '../context/ScenarioContext';
 import { ShieldAlert, Play, CheckCircle2, Clock, Activity } from 'lucide-react';
+import { simulateReplenishment } from '../utils/stockoutSimulation';
 
 export const LeadTimeStockoutSimulator: React.FC = () => {
-  const { activeScenario, results, isAnalysisFresh } = useScenario();
+  const { activeScenario, results, isAnalysisFresh, demandMultiplier } = useScenario();
   const [isSimulating, setIsSimulating] = useState(false);
+  const [simulationProfileId, setSimulationProfileId] = useState('');
   const [simulationResult, setSimulationResult] = useState<{
     cyclesRun: number;
     stockoutEvents: number;
@@ -18,48 +20,23 @@ export const LeadTimeStockoutSimulator: React.FC = () => {
     setIsSimulating(true);
 
     setTimeout(() => {
-      // Run 1,000 simulated replenishment cycles
-      const numCycles = 1000;
-      let stockoutCount = 0;
-      let totalObservedLeadTime = 0;
-
-      const profile = activeScenario.profiles[0];
-      const res = results[profile?.id];
-      const q = res?.optimalQ || 1000;
-      const dailyDemand = activeScenario.product.annualDemand / 365;
-      const safetyStock = activeScenario.product.safetyStock;
-
-      const baseLT = profile?.leadTimeDays || (profile?.type === 'fcl' ? 35 : 42);
-      const varianceLT = profile?.leadTimeVarianceDays || (profile?.type === 'fcl' ? 6 : 8);
-
-      for (let i = 0; i < numCycles; i++) {
-        // Box-Muller Gaussian random lead time
-        const u1 = Math.max(0.0001, Math.random());
-        const u2 = Math.random();
-        const z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
-
-        const simulatedLeadTime = Math.max(5, Math.round(baseLT + z0 * varianceLT));
-        totalObservedLeadTime += simulatedLeadTime;
-
-        // Daily demand jitter
-        const demandVariance = (Math.random() - 0.5) * 0.4 * dailyDemand;
-        const totalDemandDuringLeadTime = simulatedLeadTime * (dailyDemand + demandVariance);
-
-        // When inventory runs out before replenishment arrives:
-        const availableStock = safetyStock + (q * 0.1); // buffer available at reorder
-        if (totalDemandDuringLeadTime > availableStock + (baseLT * dailyDemand)) {
-          stockoutCount++;
-        }
-      }
-
-      const simulatedFillRate = Math.max(85, Math.min(99.9, ((numCycles - stockoutCount) / numCycles) * 100));
-
-      setSimulationResult({
-        cyclesRun: numCycles,
-        stockoutEvents: stockoutCount,
-        simulatedFillRate: Math.round(simulatedFillRate * 10) / 10,
-        avgLeadTimeObserved: Math.round((totalObservedLeadTime / numCycles) * 10) / 10
-      });
+      const profile = activeScenario.profiles.find(p => p.id === simulationProfileId) || activeScenario.profiles[0];
+      const res = profile ? results[profile.id] : undefined;
+      const result = profile && res ? simulateReplenishment(
+        Math.round(activeScenario.product.annualDemand * demandMultiplier),
+        res.optimalQ,
+        activeScenario.product.safetyStock,
+        profile,
+        1000,
+        42,
+        activeScenario.product.demandCvPct ?? 20,
+      ) : null;
+      setSimulationResult(result ? {
+        cyclesRun: result.cyclesRun,
+        stockoutEvents: result.stockoutEvents,
+        simulatedFillRate: result.fillRatePct,
+        avgLeadTimeObserved: result.avgLeadTimeDays,
+      } : null);
       setIsSimulating(false);
     }, 400);
   };
@@ -76,11 +53,15 @@ export const LeadTimeStockoutSimulator: React.FC = () => {
               Lead Time Volatility & Stockout Risk Simulator
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Evaluates transit port congestion, canal delays, and Monte Carlo cycle fill rates
+              1,000 seeded cycles using normal lead-time and daily-demand variability ({activeScenario.product.demandCvPct ?? 20}% demand CV)
             </p>
           </div>
         </div>
 
+        <div className="flex items-center gap-2">
+        <select value={simulationProfileId || activeScenario.profiles[0]?.id || ''} onChange={e => setSimulationProfileId(e.target.value)} className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-xs">
+          {activeScenario.profiles.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select>
         <button
           onClick={runMonteCarlo}
           disabled={isSimulating}
@@ -89,6 +70,7 @@ export const LeadTimeStockoutSimulator: React.FC = () => {
           {isSimulating ? <Activity size={14} className="animate-spin" /> : <Play size={14} fill="currentColor" />}
           <span>{isSimulating ? 'Simulating 1,000 Cycles...' : 'Run Monte Carlo (1k Cycles)'}</span>
         </button>
+        </div>
       </div>
 
       {/* Grid of Profiles with Risk Metrics */}

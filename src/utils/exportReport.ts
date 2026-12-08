@@ -1,6 +1,5 @@
-import * as XLSX from 'xlsx';
-import { generateBrailleReport, type ScenarioReportData } from './braille';
-import { formatCurrency } from './format';
+import { generateBrailleReport, type ScenarioReportData } from './braille.ts';
+import { formatCurrency } from './format.ts';
 
 export interface ExportContext {
   activeScenario: any;
@@ -28,7 +27,8 @@ function downloadBlob(content: BlobPart, filename: string, mimeType: string) {
 /**
  * 1. Excel (.xlsx) Export with multi-sheet enterprise model
  */
-export function exportToExcel({ activeScenario, results, settings }: ExportContext) {
+export async function exportToExcel({ activeScenario, results, settings }: ExportContext) {
+  const XLSX = await import('xlsx');
   const wb = XLSX.utils.book_new();
   const safeName = sanitizeFilename(activeScenario.name);
 
@@ -52,6 +52,7 @@ export function exportToExcel({ activeScenario, results, settings }: ExportConte
       [`Total Annual Cost (${settings.currency})`]: Number(res.minTotalCost.toFixed(2)),
       [`Freight Spend (${settings.currency})`]: Number(res.shippingCost.toFixed(2)),
       [`Holding Cost (${settings.currency})`]: Number(res.holdingCost.toFixed(2)),
+      [`Annual Purchase + Duty (${settings.currency})`]: Number((res.purchaseCost || 0).toFixed(2)),
       [`Avg Inventory Value (${settings.currency})`]: Number(res.avgInventoryValue.toFixed(2)),
       [`Cash Tied Up (${settings.currency})`]: Number(res.cashTiedUp.toFixed(2)),
       'Days of Inventory (DOI)': Number(res.daysOfInventory.toFixed(1)),
@@ -116,6 +117,7 @@ export function exportToExcel({ activeScenario, results, settings }: ExportConte
           'Profile Name': p.name,
           'Order Quantity (Q)': pt.q,
           [`Total Cost (${settings.currency})`]: Number(pt.totalCost.toFixed(2)),
+          [`Purchase + Duty (${settings.currency})`]: Number((pt.purchaseCost || 0).toFixed(2)),
           [`Shipping Cost (${settings.currency})`]: Number(pt.shippingCost.toFixed(2)),
           [`Holding Cost (${settings.currency})`]: Number(pt.holdingCost.toFixed(2)),
           'Is Optimal Q': pt.q === res.optimalQ ? 'YES' : 'NO',
@@ -272,8 +274,7 @@ export function exportToJSON({ activeScenario, results, settings }: ExportContex
 /**
  * 5. CSV Spreadsheet (.csv) Export
  */
-export function exportToCSV({ activeScenario, results, settings }: ExportContext) {
-  const safeName = sanitizeFilename(activeScenario.name);
+export function serializeScenarioCsv({ activeScenario, results, settings }: ExportContext): string {
   const p = activeScenario.product;
   const currency = settings?.currency || 'MAD';
 
@@ -283,6 +284,7 @@ export function exportToCSV({ activeScenario, results, settings }: ExportContext
   sections.push('# SHIPCOST SCENARIO CONFIGURATION');
   sections.push('Parameter,Value');
   sections.push(`Scenario Name,"${activeScenario.name.replace(/"/g, '""')}"`);
+  sections.push(`Scenario Schema Version,${activeScenario.schemaVersion || 2}`);
   sections.push(`Currency,"${currency}"`);
   sections.push(`Base Unit Cost,${p.unitCost}`);
   sections.push(`Annual Demand,${p.annualDemand}`);
@@ -291,6 +293,11 @@ export function exportToCSV({ activeScenario, results, settings }: ExportContext
   sections.push(`Safety Stock,${p.safetyStock || 0}`);
   sections.push(`Weight Kg,${p.weightKg || 2.0}`);
   sections.push(`CBM,${p.cbm || 0.04}`);
+  sections.push(`Demand CV Pct,${p.demandCvPct ?? 20}`);
+  sections.push(`Price Breaks JSON,"${JSON.stringify(p.priceBreaks || []).replace(/"/g, '""')}"`);
+  sections.push(`Assumption Sources JSON,"${JSON.stringify(activeScenario.sources || []).replace(/"/g, '""')}"`);
+  sections.push(`Quote History JSON,"${JSON.stringify(activeScenario.quoteHistory || []).replace(/"/g, '""')}"`);
+  sections.push(`Audit Log JSON,"${JSON.stringify(activeScenario.auditLog || []).replace(/"/g, '""')}"`);
 
   // Section 2: Shipping Profiles
   sections.push('');
@@ -337,6 +344,7 @@ export function exportToCSV({ activeScenario, results, settings }: ExportContext
     'Total Annual Cost',
     'Annual Freight Cost',
     'Annual Holding Cost',
+    'Annual Purchase + Duty',
     'Average Inventory Value',
     'Cash Tied Up',
     'Days of Inventory',
@@ -354,6 +362,7 @@ export function exportToCSV({ activeScenario, results, settings }: ExportContext
       res.minTotalCost.toFixed(2),
       res.shippingCost.toFixed(2),
       res.holdingCost.toFixed(2),
+      (res.purchaseCost || 0).toFixed(2),
       res.avgInventoryValue.toFixed(2),
       res.cashTiedUp.toFixed(2),
       res.daysOfInventory.toFixed(2),
@@ -363,7 +372,12 @@ export function exportToCSV({ activeScenario, results, settings }: ExportContext
     ].join(','));
   });
 
-  const csvContent = sections.join('\n');
+  return sections.join('\n');
+}
+
+export function exportToCSV(context: ExportContext) {
+  const csvContent = serializeScenarioCsv(context);
+  const safeName = sanitizeFilename(context.activeScenario.name);
   downloadBlob(csvContent, `shipcost_summary_${safeName}.csv`, 'text/csv;charset=utf-8;');
 }
 

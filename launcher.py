@@ -1,8 +1,5 @@
 #!/usr/bin/env python3
-"""
-ShipCost Optimizer Launcher Entrypoint
-Author: Jalal Kouaki <contributors@example.invalid>
-"""
+"""Entrypoint for the ShipCost Optimizer desktop launcher."""
 import sys
 import os
 

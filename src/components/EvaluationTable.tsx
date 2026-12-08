@@ -57,6 +57,7 @@ export const EvaluationTable: React.FC = () => {
           <thead className="bg-slate-50 dark:bg-slate-950/80 text-slate-700 dark:text-slate-200 font-bold uppercase text-[11px] tracking-wider sticky top-0 shadow-sm backdrop-blur-md">
             <tr>
               <th className="px-4 py-3 whitespace-nowrap">Order Quantity (Q)</th>
+              <th className="px-4 py-3 text-right whitespace-nowrap">Annual Purchase + Duty</th>
               <th className="px-4 py-3 text-right whitespace-nowrap">Annual Freight Spend</th>
               <th className="px-4 py-3 text-right whitespace-nowrap">Annual Holding Cost</th>
               <th className="px-4 py-3 text-right whitespace-nowrap">Total Annual Cost</th>
@@ -82,6 +83,7 @@ export const EvaluationTable: React.FC = () => {
                       </span>
                     )}
                   </td>
+                  <td className="px-4 py-2.5 text-right tabular-nums">{formatCurrency(pt.purchaseCost || 0)}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{formatCurrency(pt.shippingCost)}</td>
                   <td className="px-4 py-2.5 text-right tabular-nums">{formatCurrency(pt.holdingCost)}</td>
                   <td

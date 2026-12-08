@@ -45,8 +45,8 @@ export const ExportButtons: React.FC = () => {
     demandMultiplier,
   };
 
-  const handleAction = (label: string, action: () => void) => {
-    action();
+  const handleAction = async (label: string, action: () => void | Promise<void>) => {
+    await action();
     setLastExported(label);
     setIsOpen(false);
     setTimeout(() => setLastExported(null), 3000);

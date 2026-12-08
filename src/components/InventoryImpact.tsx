@@ -5,8 +5,8 @@ import { formatCurrency as formatCurr } from '../utils/format';
 
 export const InventoryImpact: React.FC = () => {
   const { activeScenario, results, isAnalysisFresh, settings } = useScenario();
-
-  const formatCurrency = (val: number) => formatCurr(val, settings?.currency || 'MAD');
+  const currency = settings?.currency || 'MAD';
+  const formatCurrency = (value: number) => formatCurr(value, currency);
 
   const insight = useMemo(() => {
     if (!activeScenario || !results) return '';
@@ -18,11 +18,11 @@ export const InventoryImpact: React.FC = () => {
       if (diff > 0) {
         const minProfile = activeScenario.profiles.find(p => p.id === min.profileId)?.name;
         const maxProfile = activeScenario.profiles.find(p => p.id === max.profileId)?.name;
-        return `${maxProfile} ties up ${formatCurrency(diff)} more in cycle stock than ${minProfile}.`;
+        return `${maxProfile} ties up ${formatCurr(diff, currency)} more in cycle stock than ${minProfile}.`;
       }
     }
     return 'Inventory impact is balanced across analyzed freight profiles.';
-  }, [results, activeScenario, settings.currency]);
+  }, [results, activeScenario, currency]);
 
   if (!activeScenario || !isAnalysisFresh || Object.keys(results).length === 0) return null;
 

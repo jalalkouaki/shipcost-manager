@@ -1,17 +1,12 @@
 #!/usr/bin/env python3
-"""
-ShipCost Optimizer - Desktop GUI Launcher
-Author: Jalal Kouaki <contributors@example.invalid>
-Description: A modern desktop GUI controller to launch, monitor, and open
-             ShipCost Optimizer on localhost in your default web browser.
-"""
+"""Desktop controls for the local ShipCost Optimizer services."""
 
 import os
 import sys
-import time
 import signal
 import socket
 import threading
+import queue
 import subprocess
 import webbrowser
 import tkinter as tk
@@ -47,59 +42,51 @@ def is_port_open(port: int, host: str = "127.0.0.1", timeout: float = 0.25) -> b
     return False
 
 
-def kill_port_processes(port: int):
-    """Ensure any orphaned process listening on a given port is terminated."""
+def terminate_process_tree(proc: subprocess.Popen, timeout: float = 2.0):
+    """Stop only the process tree started by this launcher."""
+    if proc.poll() is not None:
+        return
+    if sys.platform.startswith("win"):
+        subprocess.run(["taskkill", "/pid", str(proc.pid), "/T", "/F"], capture_output=True, text=True)
+        return
     try:
-        if sys.platform.startswith("win"):
-            out = subprocess.check_output(
-                f"netstat -ano | findstr :{port}",
-                shell=True,
-                text=True,
-                stderr=subprocess.DEVNULL
-            )
-            for line in out.strip().splitlines():
-                parts = line.strip().split()
-                if len(parts) >= 5 and "LISTENING" in parts:
-                    pid = parts[-1]
-                    if pid.isdigit() and int(pid) > 0:
-                        subprocess.run(["taskkill", "/pid", pid, "/T", "/F"], capture_output=True)
-        else:
-            try:
-                subprocess.run(["fuser", "-k", "-9", f"{port}/tcp"], capture_output=True, text=True)
-            except Exception:
-                try:
-                    out = subprocess.check_output(["lsof", "-t", f"-i:{port}"], text=True, stderr=subprocess.DEVNULL)
-                    for pid_str in out.strip().splitlines():
-                        if pid_str.isdigit():
-                            os.kill(int(pid_str), signal.SIGKILL)
-                except Exception:
-                    pass
-    except Exception:
-        pass
+        os.killpg(proc.pid, signal.SIGTERM)
+    except (ProcessLookupError, PermissionError):
+        proc.terminate()
+    try:
+        proc.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            proc.kill()
 
 
 class ServerManagerGUI:
     def __init__(self, root: tk.Tk):
         self.root = root
-        self.root.title("ShipCost Optimizer — Localhost Launcher")
-        self.root.geometry("700x580")
-        self.root.minsize(620, 500)
+        self.root.title("ShipCost Optimizer | Local Services")
+        self.root.geometry("820x640")
+        self.root.minsize(740, 590)
 
-        # Apply dark slate theme styling
-        self.bg_base = "#0f172a"
-        self.bg_card = "#1e293b"
-        self.bg_terminal = "#0b0f19"
-        self.text_main = "#f8fafc"
-        self.text_muted = "#94a3b8"
-        self.brand = "#6366f1"
-        self.success = "#22c55e"
-        self.danger = "#ef4444"
-        self.warning = "#f59e0b"
+        # Restrained neutral surfaces with a single blue accent.
+        self.bg_base = "#F3F5F8"
+        self.bg_card = "#FFFFFF"
+        self.bg_terminal = "#17212F"
+        self.text_main = "#172B4D"
+        self.text_muted = "#667085"
+        self.brand = "#2457A6"
+        self.success = "#17835D"
+        self.danger = "#B42318"
+        self.warning = "#A15C00"
+        self.border = "#DCE2EA"
+        self.ui_font = "Segoe UI" if sys.platform.startswith("win") else "TkDefaultFont"
 
         self.root.configure(bg=self.bg_base)
 
         # Dictionary of active child processes: { "vite": proc, "manager": proc }
         self.processes = {}
+        self.ui_queue = queue.Queue()
 
         self._setup_styles()
         self._build_ui()
@@ -110,6 +97,7 @@ class ServerManagerGUI:
         # Start periodic status check
         self.poll_timer = None
         self.check_server_status()
+        self.ui_queue_timer = self.root.after(50, self._drain_ui_queue)
 
         # Auto-start servers on opening if enabled
         self.root.after(300, self._maybe_autostart)
@@ -118,7 +106,7 @@ class ServerManagerGUI:
         style = ttk.Style()
         style.theme_use("clam")
 
-        style.configure(".", background=self.bg_base, foreground=self.text_main)
+        style.configure(".", background=self.bg_base, foreground=self.text_main, font=(self.ui_font, 9))
         style.configure("Card.TFrame", background=self.bg_card, relief="flat")
         style.configure("Base.TFrame", background=self.bg_base)
 
@@ -129,8 +117,8 @@ class ServerManagerGUI:
 
         title_label = tk.Label(
             header_frame,
-            text="🚢 ShipCost Optimizer",
-            font=("Segoe UI", 16, "bold"),
+            text="ShipCost Optimizer",
+            font=(self.ui_font, 19, "bold"),
             bg=self.bg_base,
             fg=self.text_main
         )
@@ -138,15 +126,15 @@ class ServerManagerGUI:
 
         subtitle_label = tk.Label(
             header_frame,
-            text="Manage your local development server and open localhost in one click.",
-            font=("Segoe UI", 9),
+            text="Local service controls",
+            font=(self.ui_font, 10),
             bg=self.bg_base,
             fg=self.text_muted
         )
         subtitle_label.pack(anchor="w", pady=(2, 0))
 
         # Status & Control Card
-        card = tk.Frame(self.root, bg=self.bg_card, bd=1, relief="solid", highlightthickness=0)
+        card = tk.Frame(self.root, bg=self.bg_card, bd=0, relief="flat", highlightthickness=1, highlightbackground=self.border)
         card.pack(fill="x", padx=20, pady=10)
 
         # Status indicator row inside card
@@ -155,8 +143,8 @@ class ServerManagerGUI:
 
         status_title = tk.Label(
             status_row,
-            text="Server Status:",
-            font=("Segoe UI", 10, "bold"),
+            text="Service status",
+            font=(self.ui_font, 10, "bold"),
             bg=self.bg_card,
             fg=self.text_main
         )
@@ -165,7 +153,7 @@ class ServerManagerGUI:
         self.status_dot = tk.Label(
             status_row,
             text="●",
-            font=("Segoe UI", 12),
+            font=(self.ui_font, 12),
             bg=self.bg_card,
             fg=self.danger
         )
@@ -173,8 +161,8 @@ class ServerManagerGUI:
 
         self.status_text = tk.Label(
             status_row,
-            text="Offline (Port 5173 / 9000 idle)",
-            font=("Segoe UI", 10),
+            text="Offline",
+            font=(self.ui_font, 10),
             bg=self.bg_card,
             fg=self.text_muted
         )
@@ -186,8 +174,8 @@ class ServerManagerGUI:
 
         mode_lbl = tk.Label(
             mode_row,
-            text="Launch Target:",
-            font=("Segoe UI", 9, "bold"),
+            text="Services to launch",
+            font=(self.ui_font, 9, "bold"),
             bg=self.bg_card,
             fg=self.text_muted
         )
@@ -198,7 +186,7 @@ class ServerManagerGUI:
 
         rb_both = tk.Radiobutton(
             mode_row,
-            text="Both (:5173 & :9000)",
+            text="Both services",
             variable=self.target_var,
             value="both",
             bg=self.bg_card,
@@ -206,13 +194,13 @@ class ServerManagerGUI:
             selectcolor=self.bg_base,
             activebackground=self.bg_card,
             activeforeground=self.brand,
-            font=("Segoe UI", 9)
+            font=(self.ui_font, 9)
         )
         rb_both.pack(side="left", padx=(0, 10))
 
         rb_vite = tk.Radiobutton(
             mode_row,
-            text="Vite App (:5173)",
+            text="Web app",
             variable=self.target_var,
             value="vite",
             bg=self.bg_card,
@@ -220,13 +208,13 @@ class ServerManagerGUI:
             selectcolor=self.bg_base,
             activebackground=self.bg_card,
             activeforeground=self.brand,
-            font=("Segoe UI", 9)
+            font=(self.ui_font, 9)
         )
         rb_vite.pack(side="left", padx=(0, 10))
 
         rb_mgr = tk.Radiobutton(
             mode_row,
-            text="Server Manager (:9000)",
+            text="Service manager",
             variable=self.target_var,
             value="manager",
             bg=self.bg_card,
@@ -234,7 +222,7 @@ class ServerManagerGUI:
             selectcolor=self.bg_base,
             activebackground=self.bg_card,
             activeforeground=self.brand,
-            font=("Segoe UI", 9)
+            font=(self.ui_font, 9)
         )
         rb_mgr.pack(side="left", padx=(0, 10))
 
@@ -242,14 +230,14 @@ class ServerManagerGUI:
         self.autostart_var = tk.BooleanVar(value=True)
         cb_autostart = tk.Checkbutton(
             mode_row,
-            text="Auto-start on launch",
+            text="Start selected services on launch",
             variable=self.autostart_var,
             bg=self.bg_card,
             fg=self.text_muted,
             selectcolor=self.bg_base,
             activebackground=self.bg_card,
             activeforeground=self.text_main,
-            font=("Segoe UI", 8)
+            font=(self.ui_font, 8)
         )
         cb_autostart.pack(side="right")
 
@@ -259,12 +247,12 @@ class ServerManagerGUI:
 
         self.btn_start = tk.Button(
             btn_row,
-            text="▶ Start Server",
+            text="Start selected",
             command=self.start_server,
-            font=("Segoe UI", 9, "bold"),
+            font=(self.ui_font, 9, "bold"),
             bg=self.brand,
             fg="#ffffff",
-            activebackground="#4f46e5",
+            activebackground="#1B478D",
             activeforeground="#ffffff",
             relief="flat",
             padx=14,
@@ -275,12 +263,12 @@ class ServerManagerGUI:
 
         self.btn_stop = tk.Button(
             btn_row,
-            text="⏹ Stop Server",
+            text="Stop services",
             command=self.stop_server,
-            font=("Segoe UI", 9),
-            bg="#334155",
+            font=(self.ui_font, 9),
+            bg="#E8ECF2",
             fg=self.text_muted,
-            activebackground="#475569",
+            activebackground="#D7DEE8",
             activeforeground="#ffffff",
             relief="flat",
             padx=14,
@@ -293,12 +281,12 @@ class ServerManagerGUI:
         # Open Browser Buttons
         self.btn_open_app = tk.Button(
             btn_row,
-            text="🌐 Open App (5173)",
+            text="Open application",
             command=lambda: self.open_browser(VITE_URL),
-            font=("Segoe UI", 9, "bold"),
-            bg="#059669",
+            font=(self.ui_font, 9, "bold"),
+            bg="#17835D",
             fg="#ffffff",
-            activebackground="#047857",
+            activebackground="#116B4B",
             activeforeground="#ffffff",
             relief="flat",
             padx=14,
@@ -309,15 +297,17 @@ class ServerManagerGUI:
 
         self.btn_open_mgr = tk.Button(
             btn_row,
-            text="⚙ Open Manager (9000)",
+            text="Open manager",
             command=lambda: self.open_browser(MANAGER_URL),
-            font=("Segoe UI", 9),
-            bg="#1e293b",
+            font=(self.ui_font, 9),
+            bg="#FFFFFF",
             fg=self.text_main,
-            activebackground="#334155",
+            activebackground="#E8ECF2",
             activeforeground="#ffffff",
-            bd=1,
-            relief="solid",
+            bd=0,
+            highlightthickness=1,
+            highlightbackground=self.border,
+            relief="flat",
             padx=12,
             pady=5,
             cursor="hand2"
@@ -330,8 +320,8 @@ class ServerManagerGUI:
 
         log_title = tk.Label(
             output_header,
-            text="Process Output & Logs",
-            font=("Segoe UI", 9, "bold"),
+            text="Service logs",
+            font=(self.ui_font, 9, "bold"),
             bg=self.bg_base,
             fg=self.text_muted
         )
@@ -341,7 +331,7 @@ class ServerManagerGUI:
             output_header,
             text="Clear",
             command=self.clear_logs,
-            font=("Segoe UI", 8),
+            font=(self.ui_font, 8),
             bg=self.bg_base,
             fg=self.text_muted,
             activebackground=self.bg_card,
@@ -357,28 +347,41 @@ class ServerManagerGUI:
             bg=self.bg_terminal,
             fg="#e2e8f0",
             insertbackground="#e2e8f0",
-            font=("Consolas", 9),
+            font=("Consolas" if sys.platform.startswith("win") else "TkFixedFont", 9),
             bd=1,
             relief="solid",
             padx=8,
             pady=8
         )
         self.console.pack(fill="both", expand=True, padx=20, pady=(0, 16))
-        self.append_log("Ready. Select target and click 'Start Server' or 'Open App'.\n")
+        self.append_log("Ready. Choose services to launch.\n")
 
     def _safe_after(self, ms: int, func, *args):
+        self.ui_queue.put((ms, func, args))
+
+    def _drain_ui_queue(self):
+        while True:
+            try:
+                delay, func, args = self.ui_queue.get_nowait()
+            except queue.Empty:
+                break
+            try:
+                if delay:
+                    self.root.after(delay, func, *args)
+                else:
+                    func(*args)
+            except tk.TclError:
+                return
         try:
-            if self.root.winfo_exists():
-                self.root.after(ms, func, *args)
-        except Exception:
+            self.ui_queue_timer = self.root.after(50, self._drain_ui_queue)
+        except tk.TclError:
             pass
 
     def _maybe_autostart(self):
         """Automatically trigger server start if ports are offline and autostart is enabled."""
         if self.autostart_var.get():
-            if not is_port_open(5173) and not is_port_open(9000):
-                self.append_log("Auto-start enabled: starting local servers...\n")
-                self.start_server()
+            self.append_log("Auto-start enabled: checking selected services...\n")
+            self.start_server()
 
     def append_log(self, text: str):
         try:
@@ -430,29 +433,25 @@ class ServerManagerGUI:
 
     def _start_target(self, key: str, cmd: list, cwd: str, target_name: str):
         self.append_log(f"\n--- Starting {target_name} ---\n")
-        threading.Thread(
-            target=self._run_process,
-            args=(key, cmd, cwd, target_name),
-            daemon=True
-        ).start()
-
-    def _run_process(self, key: str, cmd: list, cwd: str, target_name: str):
         try:
-            is_win = sys.platform.startswith("win")
             kwargs = {
                 "cwd": cwd,
                 "stdout": subprocess.PIPE,
                 "stderr": subprocess.STDOUT,
                 "text": True,
-                "shell": is_win,
+                "shell": sys.platform.startswith("win"),
                 "bufsize": 1,
             }
-            if not is_win:
-                kwargs["preexec_fn"] = os.setsid
-
+            if not sys.platform.startswith("win"):
+                kwargs["start_new_session"] = True
             proc = subprocess.Popen(cmd, **kwargs)
             self.processes[key] = proc
+            threading.Thread(target=self._stream_process, args=(key, proc, target_name), daemon=True).start()
+        except Exception as exc:
+            self.append_log(f"\nError starting {target_name}: {exc}\n")
 
+    def _stream_process(self, key: str, proc: subprocess.Popen, target_name: str):
+        try:
             prefix = "[Vite] " if key == "vite" else "[Manager] "
             for line in iter(proc.stdout.readline, ''):
                 if line:
@@ -462,7 +461,7 @@ class ServerManagerGUI:
             ret_code = proc.wait()
             self._safe_after(0, self._on_process_exit, key, target_name, ret_code)
         except Exception as e:
-            self._safe_after(0, self.append_log, f"\nError starting {target_name}: {e}\n")
+            self._safe_after(0, self.append_log, f"\nError reading {target_name} output: {e}\n")
             self._safe_after(0, self._on_process_exit, key, target_name, -1)
 
     def _on_process_exit(self, key: str, target_name: str, return_code: int):
@@ -470,39 +469,22 @@ class ServerManagerGUI:
         self.processes.pop(key, None)
         if not self.processes:
             self.btn_start.config(state="normal", bg=self.brand)
-            self.btn_stop.config(state="disabled", bg="#334155", fg=self.text_muted)
+            self.btn_stop.config(state="disabled", bg="#E8ECF2", fg=self.text_muted)
 
     def stop_server(self):
+        if not self.processes:
+            self.append_log("No services started by this window to stop.\n")
+            return
         self.append_log("\nStopping servers...\n")
         active = list(self.processes.items())
         self.processes.clear()
 
         def kill_task():
-            # 1. Terminate tracked subprocesses
             for key, proc in active:
                 try:
-                    if sys.platform.startswith("win"):
-                        subprocess.run(
-                            ["taskkill", "/pid", str(proc.pid), "/T", "/F"],
-                            capture_output=True,
-                            text=True
-                        )
-                    else:
-                        try:
-                            os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-                            time.sleep(0.1)
-                            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-                        except Exception:
-                            try:
-                                proc.kill()
-                            except Exception:
-                                pass
+                    terminate_process_tree(proc)
                 except Exception as e:
                     self._safe_after(0, self.append_log, f"Error stopping {key}: {e}\n")
-
-            # 2. Free ports 5173 and 9000 from any orphaned background processes
-            kill_port_processes(5173)
-            kill_port_processes(9000)
 
             self._safe_after(100, self.append_log, "Servers stopped.\n")
             self._safe_after(150, self.check_server_status)
@@ -526,71 +508,71 @@ class ServerManagerGUI:
             if vite_live:
                 self.status_dot.config(fg=self.success)
                 self.status_text.config(
-                    text="Online (Web App active on http://localhost:5173)",
+                    text="Online — Web app on localhost:5173",
                     fg=self.success
                 )
             else:
                 self.status_dot.config(fg=self.danger)
                 self.status_text.config(
-                    text="Offline (Port 5173 idle)",
+                    text="Offline — Web app stopped",
                     fg=self.text_muted
                 )
         elif target == "manager":
             if manager_live:
                 self.status_dot.config(fg=self.success)
                 self.status_text.config(
-                    text="Online (Manager active on http://localhost:9000)",
+                    text="Online — Manager on localhost:9000",
                     fg=self.success
                 )
             else:
                 self.status_dot.config(fg=self.danger)
                 self.status_text.config(
-                    text="Offline (Port 9000 idle)",
+                    text="Offline — Manager stopped",
                     fg=self.text_muted
                 )
         else:  # "both"
             if vite_live and manager_live:
                 self.status_dot.config(fg=self.success)
                 self.status_text.config(
-                    text="Online (App on :5173 & Manager on :9000)",
+                    text="Online — Both services are running",
                     fg=self.success
                 )
             elif vite_live:
                 self.status_dot.config(fg=self.success)
                 self.status_text.config(
-                    text="Online (App on :5173 active, Manager idle)",
+                    text="Partially online — Web app running; manager stopped",
                     fg=self.success
                 )
             elif manager_live:
                 self.status_dot.config(fg=self.warning)
                 self.status_text.config(
-                    text="Partially Online (Manager on :9000, Web App offline)",
+                    text="Partially online — Manager running; web app stopped",
                     fg=self.warning
                 )
             else:
                 self.status_dot.config(fg=self.danger)
                 self.status_text.config(
-                    text="Offline (Ports 5173 & 9000 idle)",
+                    text="Offline — Both services stopped",
                     fg=self.text_muted
                 )
 
         # Synchronize action buttons
         if vite_live:
-            self.btn_open_app.config(state="normal", bg="#059669")
+            self.btn_open_app.config(state="normal", bg=self.success)
         else:
-            self.btn_open_app.config(state="disabled", bg="#334155")
+            self.btn_open_app.config(state="disabled", bg="#D7DEE8")
 
         if manager_live:
-            self.btn_open_mgr.config(state="normal", bg="#2563eb")
+            self.btn_open_mgr.config(state="normal", bg="#FFFFFF")
         else:
-            self.btn_open_mgr.config(state="disabled", bg="#334155")
+            self.btn_open_mgr.config(state="disabled", bg="#E8ECF2")
 
         # Synchronize Start / Stop controls
-        has_running = bool(self.processes) or vite_live or manager_live
+        has_running = bool(self.processes)
         if has_running:
             self.btn_stop.config(state="normal", bg=self.danger, fg="#ffffff")
         else:
-            self.btn_stop.config(state="disabled", bg="#334155", fg=self.text_muted)
+            self.btn_stop.config(state="disabled", bg="#E8ECF2", fg=self.text_muted)
 
         # If selected target is already fully live, disable start button to avoid duplicates
         target_fully_live = (
@@ -599,7 +581,7 @@ class ServerManagerGUI:
             (target == "manager" and manager_live)
         )
         if target_fully_live:
-            self.btn_start.config(state="disabled", bg="#334155", fg=self.text_muted)
+            self.btn_start.config(state="disabled", bg="#E8ECF2", fg=self.text_muted)
         else:
             self.btn_start.config(state="normal", bg=self.brand, fg="#ffffff")
 
@@ -612,26 +594,16 @@ class ServerManagerGUI:
         if self.poll_timer:
             self.root.after_cancel(self.poll_timer)
 
-        for _key, proc in list(self.processes.items()):
+        if getattr(self, "ui_queue_timer", None):
             try:
-                if sys.platform.startswith("win"):
-                    subprocess.run(
-                        ["taskkill", "/pid", str(proc.pid), "/T", "/F"],
-                        capture_output=True,
-                        text=True
-                    )
-                else:
-                    try:
-                        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-                        time.sleep(0.05)
-                        os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
-                    except Exception:
-                        proc.kill()
+                self.root.after_cancel(self.ui_queue_timer)
+            except tk.TclError:
+                pass
+        for proc in list(self.processes.values()):
+            try:
+                terminate_process_tree(proc)
             except Exception:
                 pass
-
-        kill_port_processes(5173)
-        kill_port_processes(9000)
         self.root.destroy()
 
 

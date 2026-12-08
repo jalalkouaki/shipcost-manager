@@ -1,4 +1,5 @@
 import type { Scenario, ProductBase, ShippingProfile, SkuItem, LCLProfile, FCLProfile } from '../types';
+import { validateScenario } from './scenarioValidation.ts';
 
 export interface CsvImportResult {
   success: boolean;
@@ -75,6 +76,9 @@ const DEFAULT_PROFILES: ShippingProfile[] = [
  * into a complete, ready-to-run Scenario.
  */
 export function parseCsvToScenario(csvContent: string, fileName: string = 'imported.csv'): CsvImportResult {
+  if (csvContent.length > 10_000_000) {
+    return { success: false, error: 'The CSV file exceeds the 10 MB import limit.' };
+  }
   if (!csvContent || !csvContent.trim()) {
     return {
       success: false,
@@ -122,6 +126,9 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
 
   const profiles: ShippingProfile[] = [];
   const secondarySkus: SkuItem[] = [];
+  let sources: Scenario['sources'] = [];
+  let quoteHistory: Scenario['quoteHistory'] = [];
+  let auditLog: Scenario['auditLog'] = [];
 
   let matchedAny = false;
 
@@ -186,6 +193,16 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
           product.weightKg = val;
         } else if (k === 'cbm' || k === 'volume') {
           product.cbm = val;
+        } else if (k === 'demandcvpct') {
+          product.demandCvPct = Math.max(0, Math.min(300, val));
+        } else if (k === 'pricebreaksjson') {
+          try { product.priceBreaks = JSON.parse(valStr); } catch { return { success: false, error: 'Price break data is malformed.' }; }
+        } else if (k === 'assumptionsourcesjson') {
+          try { sources = JSON.parse(valStr); } catch { return { success: false, error: 'Assumption source data is malformed.' }; }
+        } else if (k === 'quotehistoryjson') {
+          try { quoteHistory = JSON.parse(valStr); } catch { return { success: false, error: 'Quote history data is malformed.' }; }
+        } else if (k === 'auditlogjson') {
+          try { auditLog = JSON.parse(valStr); } catch { return { success: false, error: 'Audit log data is malformed.' }; }
         }
       }
     }
@@ -471,6 +488,7 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
     safetyStock: Math.max(0, product.safetyStock || 0),
     weightKg: Math.max(0.01, product.weightKg || 2.0),
     cbm: Math.max(0.001, product.cbm || 0.04),
+    demandCvPct: Math.max(0, Math.min(300, product.demandCvPct ?? 20)),
     priceBreaks: product.priceBreaks || [],
   };
 
@@ -478,12 +496,19 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
 
   const scenario: Scenario = {
     id: `csv_imported_${Date.now()}`,
+    schemaVersion: 2,
     name: scenarioName,
     product: finalProduct,
     profiles: finalProfiles,
     secondarySkus,
     incotermQuotes: [],
+    sources: Array.isArray(sources) ? sources.filter(item => item && typeof item.id === 'string' && typeof item.title === 'string' && typeof item.url === 'string').slice(0, 500) : [],
+    quoteHistory: Array.isArray(quoteHistory) ? quoteHistory.filter(item => item && typeof item.id === 'string' && typeof item.supplier === 'string' && ['FOB', 'CIF', 'DDP'].includes(item.term) && Number.isFinite(item.unitPrice)).slice(0, 500) : [],
+    auditLog: Array.isArray(auditLog) ? auditLog.filter(item => item && typeof item.id === 'string' && typeof item.action === 'string' && typeof item.detail === 'string').slice(-1000) : [],
   };
+
+  const validationErrors = validateScenario(scenario);
+  if (validationErrors.length) return { success: false, error: `Scenario validation failed: ${validationErrors.join(' ')}` };
 
   return {
     success: true,

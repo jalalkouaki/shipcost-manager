@@ -12,6 +12,7 @@ export interface ProductBase {
   weightKg?: number; // per unit weight in kg
   cbm?: number; // per unit volume in cubic meters
   priceBreaks?: VolumeTier[]; // Supplier quantity discounts
+  demandCvPct?: number; // daily demand coefficient of variation, percentage
 }
 
 export interface SkuItem {
@@ -57,12 +58,45 @@ export interface IncotermQuote {
 }
 
 export interface Scenario {
+  schemaVersion?: number;
   id: string;
   name: string;
   product: ProductBase;
   profiles: ShippingProfile[];
   secondarySkus?: SkuItem[];
   incotermQuotes?: IncotermQuote[];
+  sources?: AssumptionSource[];
+  quoteHistory?: QuoteRecord[];
+  auditLog?: AuditEntry[];
+}
+
+export interface AssumptionSource {
+  id: string;
+  title: string;
+  url: string;
+  notes: string;
+  addedAt: string;
+}
+
+export interface QuoteRecord {
+  id: string;
+  supplier: string;
+  term: 'FOB' | 'CIF' | 'DDP';
+  unitPrice: number;
+  currency: string;
+  deliveryPoint: string;
+  includesDuty: boolean;
+  validUntil: string;
+  capturedAt: string;
+  sourceUrl: string;
+  notes: string;
+}
+
+export interface AuditEntry {
+  id: string;
+  at: string;
+  action: string;
+  detail: string;
 }
 
 export interface CostCurvePoint {
@@ -70,6 +104,7 @@ export interface CostCurvePoint {
   shippingCost: number;
   holdingCost: number;
   totalCost: number;
+  purchaseCost: number;
   unitCostAtQ?: number;
 }
 
@@ -92,6 +127,7 @@ export interface OptimizationResult {
   minTotalCost: number;
   shippingCost: number;
   holdingCost: number;
+  purchaseCost: number;
   effectiveUnitCostAtQ: number;
 
   // Derived KPIs

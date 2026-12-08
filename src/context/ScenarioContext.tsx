@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect, useMemo, useCall
 import type { Scenario, ProductBase, ShippingProfile, OptimizationResult, AppSettings } from '../types';
 import { findOptimalQ } from '../utils/calculations';
 import { decodeScenarioFromHash, generateScenarioPermalink } from '../utils/permalink';
+import { migrateScenario } from '../utils/scenarioValidation';
 
 const defaultSettings: AppSettings = {
   currency: 'MAD',
@@ -17,11 +18,13 @@ const defaultProduct: ProductBase = {
   weightKg: 2.0,
   cbm: 0.04,
   priceBreaks: [],
+  demandCvPct: 20,
 };
 
 const defaultProfiles: ShippingProfile[] = [];
 
 const defaultScenario: Scenario = {
+  schemaVersion: 2,
   id: 'default',
   name: 'New Scenario',
   product: defaultProduct,
@@ -85,8 +88,9 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     if (typeof window !== 'undefined' && window.location.hash) {
       const decoded = decodeScenarioFromHash(window.location.hash);
       if (decoded) {
-        decoded.id = `shared_${Date.now()}`;
-        return [decoded];
+        const migrated = migrateScenario(decoded);
+        migrated.id = `shared_${Date.now()}`;
+        return [migrated];
       }
     }
 
@@ -100,7 +104,7 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
             (parsed[0].product?.unitCost === 50 && parsed[0].product?.annualDemand === 10000) ||
             parsed[0].profiles?.some((p: ShippingProfile) => p.name === 'Standard LCL' || p.name === '20ft FCL')
           );
-          if (!hasLegacyDummy) return parsed;
+          if (!hasLegacyDummy) return parsed.map((scenario: Scenario) => migrateScenario(scenario));
         }
       } catch (e) {
         console.error('Failed to load scenarios', e);
@@ -168,7 +172,11 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         id: Date.now().toString() + Math.random().toString().slice(2, 5)
       })),
       secondarySkus: activeScenario.secondarySkus || [],
-      incotermQuotes: activeScenario.incotermQuotes || []
+      incotermQuotes: activeScenario.incotermQuotes || [],
+      schemaVersion: 2,
+      sources: (activeScenario.sources || []).map(source => ({ ...source })),
+      quoteHistory: (activeScenario.quoteHistory || []).map(quote => ({ ...quote })),
+      auditLog: (activeScenario.auditLog || []).map(entry => ({ ...entry }))
     };
     setScenarios(prev => [...prev, newScenario]);
     setActiveScenarioId(newScenario.id);
@@ -176,9 +184,14 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [activeScenario, settings.defaultHoldingRate]);
 
   const updateActiveScenario = useCallback((updated: Scenario) => {
+    const current = scenarios.find(s => s.id === updated.id);
+    const calculationInputsChanged = !current ||
+      JSON.stringify(current.product) !== JSON.stringify(updated.product) ||
+      JSON.stringify(current.profiles) !== JSON.stringify(updated.profiles) ||
+      JSON.stringify(current.secondarySkus || []) !== JSON.stringify(updated.secondarySkus || []);
     setScenarios(prev => prev.map(s => (s.id === updated.id ? updated : s)));
-    setIsAnalysisFresh(false);
-  }, []);
+    if (calculationInputsChanged) setIsAnalysisFresh(false);
+  }, [scenarios]);
 
   const renameActiveScenario = useCallback((name: string) => {
     setScenarios(prev => prev.map(s => (s.id === activeScenarioId ? { ...s, name } : s)));
@@ -213,7 +226,7 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const importScenario = useCallback((sc: Scenario) => {
     const imported: Scenario = {
-      ...sc,
+      ...migrateScenario(sc),
       id: `imported_${Date.now()}`
     };
     setScenarios(prev => [...prev, imported]);

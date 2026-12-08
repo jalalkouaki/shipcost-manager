@@ -105,6 +105,10 @@ export const ResultsPanel: React.FC = () => {
 
                 <div className="space-y-2.5 text-sm">
                   <div className="flex justify-between items-center py-1">
+                    <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 text-xs font-medium">Annual Purchase + Duty</span>
+                    <span className="font-semibold tabular-nums text-slate-900 dark:text-slate-100 text-sm">{formatCurrency(res.purchaseCost)}</span>
+                  </div>
+                  <div className="flex justify-between items-center py-1">
                     <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-300 text-xs font-medium">
                       <TrendingDown size={14} className="text-blue-500" /> Annual Freight Spend
                     </span>
