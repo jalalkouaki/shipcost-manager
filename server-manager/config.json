@@ -1,3 +1,8 @@
 {
-  "websiteTitle": "ShipCost Optimizer"
+  "websiteTitle": "ShipCost Optimizer",
+  "appPort": 5173,
+  "defaultCurrency": "MAD",
+  "defaultLanguage": "en",
+  "lockWebApp": true,
+  "autoStartWebApp": false
 }

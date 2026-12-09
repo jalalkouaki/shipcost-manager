@@ -1,9 +1,11 @@
 import React from 'react';
-import { useScenario } from '../context/ScenarioContext';
+import { useTranslation } from 'react-i18next';
+import { useScenario } from '../context/useScenario';
 import { Play, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
 import { validateScenario } from '../utils/scenarioValidation';
 
 export const RunAnalysisButton: React.FC = () => {
+  const { t } = useTranslation();
   const { activeScenario, isAnalysisFresh, runAnalysis } = useScenario();
 
   if (!activeScenario) return null;
@@ -28,12 +30,12 @@ export const RunAnalysisButton: React.FC = () => {
         {isAnalysisFresh ? (
           <>
             <CheckCircle2 size={18} className="text-emerald-500" />
-            <span>Analysis Up to Date (Re-run)</span>
+            <span>{t('runAnalysis.upToDate')}</span>
           </>
         ) : (
           <>
             <Play size={18} fill="currentColor" />
-            <span>Run EOQ Optimization</span>
+            <span>{t('runAnalysis.runOptimization')}</span>
           </>
         )}
       </button>
@@ -48,7 +50,7 @@ export const RunAnalysisButton: React.FC = () => {
       {isValid && !isAnalysisFresh && (
         <div className="mt-3 flex items-center justify-center gap-1.5 text-brand-600 dark:text-brand-400 text-xs font-semibold">
           <RefreshCw size={13} className="animate-spin" />
-          Parameters changed &bull; Ready to recalculate
+          {t('runAnalysis.readyToRecalculate')}
         </div>
       )}
     </div>

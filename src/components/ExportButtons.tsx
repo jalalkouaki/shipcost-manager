@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useScenario } from '../context/ScenarioContext';
+import { useTranslation } from 'react-i18next';
+import { useScenario } from '../context/useScenario';
 import {
   FileSpreadsheet,
   FileText,
@@ -16,6 +17,7 @@ import type { ExportContext } from '../utils/exportReport';
 type ExportAction = 'Excel' | 'Braille' | 'Markdown' | 'CSV' | 'JSON' | 'PDF';
 
 export const ExportButtons: React.FC = () => {
+  const { t } = useTranslation();
   const { activeScenario, results, isAnalysisFresh, settings, demandMultiplier } = useScenario();
   const [isOpen, setIsOpen] = useState(false);
   const [loadingExport, setLoadingExport] = useState<ExportAction | null>(null);
@@ -69,10 +71,10 @@ export const ExportButtons: React.FC = () => {
         onClick={() => handleAction('Excel')}
         disabled={loadingExport !== null}
         className="flex items-center gap-2 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white rounded-lg text-sm font-semibold transition-all shadow-sm shadow-emerald-600/20 cursor-pointer disabled:opacity-60"
-        title="Export multi-sheet financial model to Excel (.xlsx)"
+        title={t('exportButtons.exportExcelTitle')}
       >
         {loadingExport === 'Excel' ? <Loader2 size={16} className="shrink-0 animate-spin" /> : <FileSpreadsheet size={16} className="shrink-0" />}
-        <span>{loadingExport === 'Excel' ? 'Exporting...' : 'Export Excel'}</span>
+        <span>{loadingExport === 'Excel' ? t('exportButtons.exporting') : t('exportButtons.exportExcel')}</span>
         <span className="text-[10px] font-bold tracking-wider px-1.5 py-0.5 bg-emerald-700/80 rounded uppercase">
           .XLSX
         </span>
@@ -83,10 +85,10 @@ export const ExportButtons: React.FC = () => {
         onClick={() => handleAction('Braille')}
         disabled={loadingExport !== null}
         className="flex items-center gap-2 px-3.5 py-2 bg-violet-600 hover:bg-violet-700 active:bg-violet-800 text-white rounded-lg text-sm font-semibold transition-all shadow-sm shadow-violet-600/20 cursor-pointer disabled:opacity-60"
-        title="Export tactile Grade-1 UEB Braille and embossable .brf file"
+        title={t('exportButtons.brailleTitle')}
       >
         {loadingExport === 'Braille' ? <Loader2 size={16} className="shrink-0 animate-spin" /> : <BookOpen size={16} className="shrink-0" />}
-        <span>{loadingExport === 'Braille' ? 'Exporting...' : 'Braille Report'}</span>
+        <span>{loadingExport === 'Braille' ? t('exportButtons.exporting') : t('exportButtons.brailleReport')}</span>
         <span className="text-[10px] font-bold tracking-wider px-1.5 py-0.5 bg-violet-700/80 rounded uppercase">
           .BRF
         </span>
@@ -97,10 +99,10 @@ export const ExportButtons: React.FC = () => {
         onClick={() => handleAction('PDF')}
         disabled={loadingExport !== null}
         className="flex items-center gap-2 px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-medium transition-colors cursor-pointer disabled:opacity-60"
-        title="Print-ready PDF executive summary"
+        title={t('exportButtons.pdfTitle')}
       >
         {loadingExport === 'PDF' ? <Loader2 size={16} className="shrink-0 animate-spin text-slate-500 dark:text-slate-400" /> : <FileText size={16} className="shrink-0 text-slate-500 dark:text-slate-400" />}
-        <span>PDF</span>
+        <span>{t('exportButtons.pdf')}</span>
       </button>
 
       {/* More Formats Dropdown Menu */}
@@ -108,17 +110,17 @@ export const ExportButtons: React.FC = () => {
         <button
           onClick={() => setIsOpen(!isOpen)}
           className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg text-sm font-medium transition-colors cursor-pointer"
-          title="More export options"
+          title={t('exportButtons.moreFormatsTitle')}
         >
-          <span>More Formats</span>
+          <span>{t('exportButtons.moreFormats')}</span>
           <ChevronDown size={14} className={`transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
         </button>
 
         {isOpen && (
-          <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl z-50 py-1.5 animate-in fade-in slide-in-from-top-2 duration-150">
+          <div className="absolute end-0 mt-2 w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl z-50 py-1.5 animate-in fade-in slide-in-from-top-2 duration-150">
             <div className="px-3 py-2 border-b border-slate-100 dark:border-slate-800">
               <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-wider">
-                Additional Formats
+                {t('exportButtons.additionalFormats')}
               </span>
             </div>
 
@@ -126,18 +128,18 @@ export const ExportButtons: React.FC = () => {
             <button
               onClick={() => handleAction('Markdown')}
               disabled={loadingExport !== null}
-              className="w-full flex items-start gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer group disabled:opacity-60"
+              className="w-full flex items-start gap-3 px-3.5 py-2.5 text-start text-sm hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer group disabled:opacity-60"
             >
               <FileCode size={18} className="text-brand-500 mt-0.5 shrink-0" />
               <div>
                 <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  Executive Brief
+                  {t('exportButtons.executiveBrief')}
                   <span className="text-[10px] bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 font-bold px-1.5 py-0.2 rounded">
                     .MD
                   </span>
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400">
-                  Notion & GitHub-ready Markdown summary
+                  {t('exportButtons.executiveBriefDesc')}
                 </div>
               </div>
             </button>
@@ -146,18 +148,18 @@ export const ExportButtons: React.FC = () => {
             <button
               onClick={() => handleAction('CSV')}
               disabled={loadingExport !== null}
-              className="w-full flex items-start gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer disabled:opacity-60"
+              className="w-full flex items-start gap-3 px-3.5 py-2.5 text-start text-sm hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer disabled:opacity-60"
             >
               <Download size={18} className="text-blue-500 mt-0.5 shrink-0" />
               <div>
                 <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  Standard CSV
+                  {t('exportButtons.standardCsv')}
                   <span className="text-[10px] bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 font-bold px-1.5 py-0.2 rounded">
                     .CSV
                   </span>
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400">
-                  Comma-separated profile metrics
+                  {t('exportButtons.standardCsvDesc')}
                 </div>
               </div>
             </button>
@@ -166,18 +168,18 @@ export const ExportButtons: React.FC = () => {
             <button
               onClick={() => handleAction('JSON')}
               disabled={loadingExport !== null}
-              className="w-full flex items-start gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer disabled:opacity-60"
+              className="w-full flex items-start gap-3 px-3.5 py-2.5 text-start text-sm hover:bg-slate-50 dark:hover:bg-slate-800/70 transition-colors cursor-pointer disabled:opacity-60"
             >
               <Code size={18} className="text-amber-500 mt-0.5 shrink-0" />
               <div>
                 <div className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
-                  Raw JSON Dataset
+                  {t('exportButtons.rawJson')}
                   <span className="text-[10px] bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 font-bold px-1.5 py-0.2 rounded">
                     .JSON
                   </span>
                 </div>
                 <div className="text-xs text-slate-500 dark:text-slate-400">
-                  Machine-readable schema for API pipelines
+                  {t('exportButtons.rawJsonDesc')}
                 </div>
               </div>
             </button>
@@ -189,7 +191,7 @@ export const ExportButtons: React.FC = () => {
       {lastExported && (
         <div className="flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1.5 rounded-md border border-emerald-200 dark:border-emerald-800/60 animate-in fade-in duration-200">
           <Check size={14} />
-          {lastExported} downloaded
+          {t('exportButtons.downloaded', { format: lastExported })}
         </div>
       )}
     </div>

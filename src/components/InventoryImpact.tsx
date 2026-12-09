@@ -1,9 +1,11 @@
 import React, { useMemo } from 'react';
-import { useScenario } from '../context/ScenarioContext';
+import { useTranslation } from 'react-i18next';
+import { useScenario } from '../context/useScenario';
 import { Coins, PackageCheck, Banknote, Calendar } from 'lucide-react';
 import { formatCurrency as formatCurr } from '../utils/format';
 
 export const InventoryImpact: React.FC = () => {
+  const { t } = useTranslation();
   const { activeScenario, results, isAnalysisFresh, settings } = useScenario();
   const currency = settings?.currency || 'MAD';
   const formatCurrency = (value: number) => formatCurr(value, currency);
@@ -18,11 +20,11 @@ export const InventoryImpact: React.FC = () => {
       if (diff > 0) {
         const minProfile = activeScenario.profiles.find(p => p.id === min.profileId)?.name;
         const maxProfile = activeScenario.profiles.find(p => p.id === max.profileId)?.name;
-        return `${maxProfile} ties up ${formatCurr(diff, currency)} more in cycle stock than ${minProfile}.`;
+        return t('inventory.insightDiff', { maxProfile, diff: formatCurr(diff, currency), minProfile });
       }
     }
-    return 'Inventory impact is balanced across analyzed freight profiles.';
-  }, [results, activeScenario, currency]);
+    return t('inventory.insightBalanced');
+  }, [results, activeScenario, currency, t]);
 
   if (!activeScenario || !isAnalysisFresh || Object.keys(results).length === 0) return null;
 
@@ -34,10 +36,10 @@ export const InventoryImpact: React.FC = () => {
         </div>
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-            Inventory Impact & Working Capital Exposure
+            {t('inventory.title')}
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Cash tied up in transit and warehouse buffers vs. liquidity risk
+            {t('inventory.subtitle')}
           </p>
         </div>
       </div>
@@ -69,7 +71,7 @@ export const InventoryImpact: React.FC = () => {
               <div className="space-y-2.5 text-xs">
                 <div className="flex justify-between items-center">
                   <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400 font-medium">
-                    <PackageCheck size={14} className="text-brand-500" /> Avg Cycle Stock Capital
+                    <PackageCheck size={14} className="text-brand-500" /> {t('inventory.avgCycleCapital')}
                   </span>
                   <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                     {formatCurrency(res.cashTiedUp)}
@@ -78,16 +80,16 @@ export const InventoryImpact: React.FC = () => {
 
                 <div className="flex justify-between items-center">
                   <span className="flex items-center gap-1.5 text-slate-600 dark:text-slate-400 font-medium">
-                    <Calendar size={14} className="text-amber-500" /> Days of Inventory (DOI)
+                    <Calendar size={14} className="text-amber-500" /> {t('inventory.daysOfInventory')}
                   </span>
                   <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                    {res.daysOfInventory.toFixed(1)} days
+                    {t('inventory.days', { value: res.daysOfInventory.toFixed(1) })}
                   </span>
                 </div>
 
                 <div className="flex justify-between items-center pt-1 border-t border-slate-200/40 dark:border-slate-800/60">
                   <span className="text-slate-500 dark:text-slate-400 font-medium">
-                    Total Inventory Asset Value
+                    {t('inventory.totalAssetValue')}
                   </span>
                   <span className="font-bold text-slate-800 dark:text-slate-200 tabular-nums">
                     {formatCurrency(res.avgInventoryValue)}

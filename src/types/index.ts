@@ -208,4 +208,5 @@ export interface OptimizationResult {
 export interface AppSettings {
   currency: string;
   defaultHoldingRate: number;
+  language?: string;
 }

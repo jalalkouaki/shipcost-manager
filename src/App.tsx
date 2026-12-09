@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useState, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Ship,
   Moon,
@@ -13,7 +14,8 @@ import {
   X,
   Share2
 } from 'lucide-react';
-import { useScenario, ScenarioProvider } from './context/ScenarioContext';
+import { ScenarioProvider } from './context/ScenarioContext';
+import { useScenario } from './context/useScenario';
 import { parseCsvToScenario } from './utils/csvImporter';
 import { ProductForm } from './components/ProductForm';
 import { ShippingProfilesForm } from './components/ShippingProfilesForm';
@@ -22,6 +24,7 @@ import { ResultsPanel } from './components/ResultsPanel';
 const CostComparisonChart = lazy(() => import('./components/charts/CostComparisonChart').then(m => ({ default: m.CostComparisonChart })));
 const CostCurveChart = lazy(() => import('./components/charts/CostCurveChart').then(m => ({ default: m.CostCurveChart })));
 import { SettingsPanel } from './components/SettingsPanel';
+import { PasscodeGate } from './components/PasscodeGate';
 import { RunAnalysisButton } from './components/RunAnalysisButton';
 import { InventoryImpact } from './components/InventoryImpact';
 import { EvaluationTable } from './components/EvaluationTable';
@@ -34,6 +37,7 @@ import { ScenarioComparison } from './components/ScenarioComparison';
 import { TechnicalLogisticsPanel } from './components/TechnicalLogisticsPanel';
 
 const Dashboard = () => {
+  const { t } = useTranslation();
   const {
     scenarios,
     activeScenarioId,
@@ -65,7 +69,7 @@ const Dashboard = () => {
   const handleShare = async () => {
     const link = await shareActiveScenario();
     if (!link) return;
-    setShareNotice(navigator.clipboard ? 'Share link copied' : link);
+    setShareNotice(navigator.clipboard ? t('header.shareCopied') : link);
     setTimeout(() => setShareNotice(''), 6000);
   };
 
@@ -85,7 +89,7 @@ const Dashboard = () => {
   const toggleTheme = () => setIsDark(prev => !prev);
 
   const handleCreateScenario = () => {
-    const name = prompt('Enter new scenario name (cloned from current):');
+    const name = prompt(t('header.promptCloneName'));
     if (name) {
       createScenario(name);
     }
@@ -108,11 +112,11 @@ const Dashboard = () => {
           importScenario(result.scenario);
           setImportNotification({
             type: 'success',
-            message: `Successfully imported "${result.scenario.name}" from ${file.name}.`
+            message: t('header.importSuccess', { name: result.scenario.name, file: file.name })
           });
           setTimeout(() => setImportNotification(null), 6000);
         } else {
-          const errMsg = result.error || 'Cannot read file: Unrecognized or invalid CSV format.';
+          const errMsg = result.error || t('header.importErrorInvalid');
           setImportNotification({
             type: 'error',
             message: errMsg
@@ -120,7 +124,7 @@ const Dashboard = () => {
           alert(errMsg);
         }
       } catch (err: any) {
-        const errMsg = `Cannot read file: ${err?.message || 'Unexpected parsing error.'}`;
+        const errMsg = t('header.importErrorPrefix', { message: err?.message || t('header.importErrorUnexpected') });
         setImportNotification({
           type: 'error',
           message: errMsg
@@ -130,7 +134,7 @@ const Dashboard = () => {
     };
 
     reader.onerror = () => {
-      const errMsg = 'Cannot read file: Failed to read file from disk.';
+      const errMsg = t('header.importErrorDisk');
       setImportNotification({
         type: 'error',
         message: errMsg
@@ -153,11 +157,13 @@ const Dashboard = () => {
               <div>
                 <div className="flex items-center gap-2">
                   <h1 className="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
-                    {import.meta.env.VITE_APP_TITLE || 'ShipCost Optimizer'}
+                    {(typeof document !== 'undefined' && document.title && !document.title.includes('%VITE_APP_TITLE%'))
+                      ? document.title
+                      : (import.meta.env.VITE_APP_TITLE || 'ShipCost Optimizer')}
                   </h1>
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-0.5 hidden sm:block">
-                  Logistics & Landed Cost Optimization
+                  {t('header.subtitle')}
                 </p>
               </div>
             </div>
@@ -176,10 +182,10 @@ const Dashboard = () => {
 
                 <button
                   onClick={handleCreateScenario}
-                  className="text-xs flex items-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 transition-colors cursor-pointer font-semibold"
-                  title="Duplicate as new scenario"
+                  className="text-xs flex items-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 transition-colors cursor-pointer font-semibold gap-1"
+                  title={t('header.cloneTitle')}
                 >
-                  <Download size={13} className="mr-1 text-brand-600 dark:text-brand-400" /> Clone
+                  <Download size={13} className="text-brand-600 dark:text-brand-400" /> {t('header.clone')}
                 </button>
 
                 {/* Hidden CSV file input */}
@@ -193,21 +199,21 @@ const Dashboard = () => {
 
                 <button
                   onClick={() => fileInputRef.current?.click()}
-                  className="text-xs flex items-center bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 dark:hover:bg-brand-900/40 text-brand-700 dark:text-brand-300 border border-brand-200/70 dark:border-brand-800/80 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer font-semibold"
-                  title="Import scenario or SKUs from CSV file"
+                  className="text-xs flex items-center bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 dark:hover:bg-brand-900/40 text-brand-700 dark:text-brand-300 border border-brand-200/70 dark:border-brand-800/80 px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer font-semibold gap-1"
+                  title={t('header.importTitle')}
                 >
-                  <Upload size={13} className="mr-1 text-brand-600 dark:text-brand-400" />
-                  <span>Import</span>
+                  <Upload size={13} className="text-brand-600 dark:text-brand-400" />
+                  <span>{t('header.import')}</span>
                 </button>
 
-                <button onClick={handleShare} className="text-xs flex items-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 transition-colors cursor-pointer font-semibold" title="Copy a shareable scenario link">
-                  <Share2 size={13} className="mr-1" /> Share
+                <button onClick={handleShare} className="text-xs flex items-center bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 px-2.5 py-1.5 rounded-lg text-slate-700 dark:text-slate-200 transition-colors cursor-pointer font-semibold gap-1" title={t('header.shareTitle')}>
+                  <Share2 size={13} /> {t('header.share')}
                 </button>
 
                 <button
                   onClick={() => deleteScenario(activeScenarioId)}
                   className="text-xs flex items-center text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 p-1.5 rounded-lg transition-colors cursor-pointer"
-                  title="Delete current scenario"
+                  title={t('header.deleteTitle')}
                 >
                   <Trash size={15} />
                 </button>
@@ -219,7 +225,7 @@ const Dashboard = () => {
                 <button
                   onClick={() => setIsSettingsOpen(true)}
                   className="p-1.5 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                  title="Settings"
+                  title={t('header.settings')}
                 >
                   <SettingsIcon size={18} />
                 </button>
@@ -227,7 +233,7 @@ const Dashboard = () => {
                 <button
                   onClick={toggleTheme}
                   className="p-1.5 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                  title="Toggle Theme"
+                  title={t('header.toggleTheme')}
                 >
                   {isDark ? <Sun size={18} /> : <Moon size={18} />}
                 </button>
@@ -259,7 +265,7 @@ const Dashboard = () => {
             <button
               onClick={() => setImportNotification(null)}
               className="p-1 rounded hover:bg-black/5 dark:hover:bg-white/10 transition-colors cursor-pointer"
-              title="Dismiss"
+              title={t('header.dismiss')}
             >
               <X size={14} />
             </button>
@@ -269,9 +275,9 @@ const Dashboard = () => {
 
       {/* Print-only header */}
       <div className="hidden print:block mb-8 border-b-2 border-slate-900 pb-4">
-        <h1 className="text-3xl font-extrabold text-slate-900">ShipCost Optimizer &ndash; Executive Summary</h1>
+        <h1 className="text-3xl font-extrabold text-slate-900">{t('print.title')}</h1>
         <p className="text-slate-600 mt-2">
-          Scenario: {scenarios.find(s => s.id === activeScenarioId)?.name} | Date: {new Date().toLocaleDateString()}
+          {t('print.scenario')}: {scenarios.find(s => s.id === activeScenarioId)?.name} | {t('print.date')}: {new Date().toLocaleDateString()}
         </p>
       </div>
 
@@ -295,10 +301,10 @@ const Dashboard = () => {
                 <div className="flex flex-wrap items-center justify-between gap-4 mb-6 print:hidden bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
                   <div>
                     <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-                      Export Reports
+                      {t('exportSection.title')}
                     </h2>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Export reports to Excel, Braille, Markdown, or JSON
+                      {t('exportSection.subtitle')}
                     </p>
                   </div>
                   <ExportButtons />
@@ -337,11 +343,12 @@ const Dashboard = () => {
                   <MousePointerClick size={32} />
                 </div>
                 <h2 className="text-xl font-bold mb-2 text-slate-800 dark:text-slate-200 tracking-tight">
-                  Ready for Logistics Analysis
+                  {t('emptyState.title')}
                 </h2>
                 <p className="max-w-md text-center text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                  Configure your product financials, shipping profiles, and container constraints on the left, then click{' '}
-                  <strong className="text-brand-600 dark:text-brand-400 font-semibold">Run EOQ Optimization</strong> to evaluate landed costs, ESG emissions, and stockout risks.
+                  {t('emptyState.descriptionBefore')}{' '}
+                  <strong className="text-brand-600 dark:text-brand-400 font-semibold">{t('emptyState.descriptionAction')}</strong>{' '}
+                  {t('emptyState.descriptionAfter')}
                 </p>
               </div>
             )}
@@ -356,8 +363,10 @@ const Dashboard = () => {
 
 export default function App() {
   return (
-    <ScenarioProvider>
-      <Dashboard />
-    </ScenarioProvider>
+    <PasscodeGate>
+      <ScenarioProvider>
+        <Dashboard />
+      </ScenarioProvider>
+    </PasscodeGate>
   );
 }

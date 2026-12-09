@@ -1,9 +1,11 @@
 import React from 'react';
-import { useScenario } from '../context/ScenarioContext';
+import { useTranslation } from 'react-i18next';
+import { useScenario } from '../context/useScenario';
 import type { ShippingProfile, LCLProfile, FCLProfile } from '../types';
 import { Trash2, Plus, Anchor } from 'lucide-react';
 
 export const ShippingProfilesForm: React.FC = () => {
+  const { t } = useTranslation();
   const { activeScenario, updateActiveScenario, settings } = useScenario();
 
   if (!activeScenario) return null;
@@ -48,10 +50,10 @@ export const ShippingProfilesForm: React.FC = () => {
           </div>
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-              Shipping & Freight Profiles
+              {t('shipping.title')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Configure LCL/FCL rate cards & container capacities
+              {t('shipping.subtitle')}
             </p>
           </div>
         </div>
@@ -61,13 +63,13 @@ export const ShippingProfilesForm: React.FC = () => {
             onClick={() => addProfile('lcl')}
             className="flex items-center cursor-pointer gap-1 text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-2.5 py-1.5 rounded-lg transition-colors text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
           >
-            <Plus size={14} className="text-brand-500" /> LCL
+            <Plus size={14} className="text-brand-500" /> {t('shipping.lcl')}
           </button>
           <button
             onClick={() => addProfile('fcl')}
             className="flex items-center cursor-pointer gap-1 text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 px-2.5 py-1.5 rounded-lg transition-colors text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700"
           >
-            <Plus size={14} className="text-emerald-500" /> FCL
+            <Plus size={14} className="text-emerald-500" /> {t('shipping.fcl')}
           </button>
         </div>
       </div>
@@ -80,8 +82,8 @@ export const ShippingProfilesForm: React.FC = () => {
           >
             <button
               onClick={() => removeProfile(profile.id)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-red-500 p-1 rounded-md hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors cursor-pointer"
-              title="Remove profile"
+              className="absolute top-4 end-4 text-slate-400 hover:text-red-500 p-1 rounded-md hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors cursor-pointer"
+              title={t('shipping.removeProfile')}
             >
               <Trash2 size={16} />
             </button>
@@ -103,7 +105,7 @@ export const ShippingProfilesForm: React.FC = () => {
                 <>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">
-                      Fixed Handling Fee ({currencySymbol})
+                      {t('shipping.fixedHandling', { currency: currencySymbol })}
                     </label>
                     <input
                       type="number"
@@ -117,7 +119,7 @@ export const ShippingProfilesForm: React.FC = () => {
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">
-                      Variable Cost ({currencySymbol}/unit)
+                      {t('shipping.variableCost', { currency: currencySymbol })}
                     </label>
                     <input
                       type="number"
@@ -134,7 +136,7 @@ export const ShippingProfilesForm: React.FC = () => {
                 <>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">
-                      Container Cost ({currencySymbol})
+                      {t('shipping.containerCost', { currency: currencySymbol })}
                     </label>
                     <input
                       type="number"
@@ -148,7 +150,7 @@ export const ShippingProfilesForm: React.FC = () => {
                   </div>
                   <div>
                     <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">
-                      Container Capacity (Units)
+                      {t('shipping.containerCapacity')}
                     </label>
                     <input
                       type="number"
@@ -163,15 +165,15 @@ export const ShippingProfilesForm: React.FC = () => {
                 </>
               )}
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">Trade Lane Distance (km)</label>
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">{t('shipping.distanceKm')}</label>
                 <input type="number" min="1" step="100" value={profile.distanceKm ?? 11000} onChange={e => updateProfile(profile.id, { distanceKm: Math.max(1, parseFloat(e.target.value) || 1) })} className={inputClass} />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">Lead Time (days)</label>
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">{t('shipping.leadTimeDays')}</label>
                 <input type="number" min="1" step="1" value={profile.leadTimeDays ?? (profile.type === 'fcl' ? 35 : 42)} onChange={e => updateProfile(profile.id, { leadTimeDays: Math.max(1, parseFloat(e.target.value) || 1) })} className={inputClass} />
               </div>
               <div>
-                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">Lead Time Standard Deviation (days)</label>
+                <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">{t('shipping.leadTimeSdDays')}</label>
                 <input type="number" min="0" step="1" value={profile.leadTimeVarianceDays ?? (profile.type === 'fcl' ? 6 : 8)} onChange={e => updateProfile(profile.id, { leadTimeVarianceDays: Math.max(0, parseFloat(e.target.value) || 0) })} className={inputClass} />
               </div>
             </div>
@@ -180,7 +182,7 @@ export const ShippingProfilesForm: React.FC = () => {
 
         {profiles.length === 0 && (
           <div className="text-center p-6 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-xl text-slate-500 dark:text-slate-400 text-xs">
-            No shipping profiles configured. Click <strong>+ LCL</strong> or <strong>+ FCL</strong> above to start comparing.
+            {t('shipping.emptyBefore')} <strong>+ {t('shipping.lcl')}</strong> {t('shipping.emptyOr')} <strong>+ {t('shipping.fcl')}</strong> {t('shipping.emptyAfter')}
           </div>
         )}
       </div>

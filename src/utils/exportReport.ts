@@ -345,10 +345,19 @@ export function serializeScenarioCsv({ activeScenario, results, settings }: Expo
   return sections.join('\n');
 }
 
+function hasFormulaLeadingPrefix(text: string): boolean {
+  let i = 0;
+  while (i < text.length && text.charCodeAt(i) <= 0x20) {
+    i++;
+  }
+  const ch = text[i];
+  return ch === '=' || ch === '+' || ch === '-' || ch === '@';
+}
+
 /** Quote CSV text and neutralize formula-leading content for spreadsheet apps. */
 function csvTextCell(value: unknown): string {
   const text = String(value ?? '');
-  const safeText = /^[\u0000-\u0020]*[=+\-@]/.test(text) ? `'${text}` : text;
+  const safeText = hasFormulaLeadingPrefix(text) ? `'${text}` : text;
   return `"${safeText.replace(/"/g, '""')}"`;
 }
 

@@ -1,8 +1,10 @@
 import React from 'react';
-import { useScenario } from '../context/ScenarioContext';
+import { useTranslation } from 'react-i18next';
+import { useScenario } from '../context/useScenario';
 import { Leaf, Award, Trees, Info } from 'lucide-react';
 
 export const CarbonFootprintESG: React.FC = () => {
+  const { t } = useTranslation();
   const { activeScenario, results, isAnalysisFresh } = useScenario();
 
   if (!activeScenario || !isAnalysisFresh || Object.keys(results).length === 0) return null;
@@ -15,10 +17,10 @@ export const CarbonFootprintESG: React.FC = () => {
         </div>
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-            Scope 3 Transport Carbon Footprint & ESG Analysis
+            {t('carbon.title')}
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Indicative transport emissions per order with factor and method provenance
+            {t('carbon.subtitle')}
           </p>
         </div>
       </div>
@@ -42,20 +44,20 @@ export const CarbonFootprintESG: React.FC = () => {
                   <div>
                     <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100">{p.name}</h4>
                     <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                      {p.type} Freight &bull; {p.distanceKm || 11000} km
+                      {t('carbon.freight', { type: p.type, km: p.distanceKm || 11000 })}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-1.5 bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 font-extrabold text-xs px-2.5 py-1 rounded-lg border border-emerald-200/80 dark:border-emerald-800/60">
                     <Award size={13} />
-                    <span>Rating: {c.emissionRating}</span>
+                    <span>{t('carbon.rating', { rating: c.emissionRating })}</span>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 my-4">
                   <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800/80">
                     <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-0.5">
-                      Per Shipment
+                      {t('carbon.perShipment')}
                     </span>
                     <span className="text-base font-extrabold text-slate-900 dark:text-slate-100 tabular-nums">
                       {c.co2PerShipmentKg.toLocaleString()}{' '}
@@ -65,23 +67,23 @@ export const CarbonFootprintESG: React.FC = () => {
 
                   <div className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-slate-100 dark:border-slate-800/80">
                     <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider block mb-0.5">
-                      Annual Total
+                      {t('carbon.annualTotal')}
                     </span>
                     <span className="text-base font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
                       {c.annualCo2MetricTons.toFixed(2)}{' '}
-                      <span className="text-xs font-normal text-slate-500">Tons</span>
+                      <span className="text-xs font-normal text-slate-500">{t('carbon.tons')}</span>
                     </span>
                   </div>
                 </div>
-                <p className="text-[10px] text-slate-500 break-words">Factor: {c.factorKgPerTonneKm} kg CO₂e/tonne-km · {c.methodVersion} · {c.factorSource}</p>
+                <p className="text-[10px] text-slate-500 break-words">{t('carbon.factor', { factor: c.factorKgPerTonneKm, version: c.methodVersion, source: c.factorSource })}</p>
               </div>
 
               <div className="pt-3 border-t border-slate-200/50 dark:border-slate-800/60 flex items-center justify-between text-xs text-slate-600 dark:text-slate-400">
                 <span className="flex items-center gap-1.5">
-                  <Trees size={14} className="text-emerald-500" /> Tree Offset:
+                  <Trees size={14} className="text-emerald-500" /> {t('carbon.treeOffset')}
                 </span>
                 <span className="font-bold text-slate-800 dark:text-slate-200 tabular-nums">
-                  ~{treesNeeded.toLocaleString()} seedlings / yr
+                  {t('carbon.seedlingsPerYr', { count: treesNeeded.toLocaleString() })}
                 </span>
               </div>
             </div>
@@ -92,7 +94,7 @@ export const CarbonFootprintESG: React.FC = () => {
       <div className="mt-4 p-3 bg-slate-50 dark:bg-slate-950/40 rounded-xl border border-slate-200/60 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
         <Info size={14} className="shrink-0 text-slate-400" />
         <span>
-          These estimates are not a verified GLEC/ISO 14083 inventory. Each profile can use a documented factor and method version; built-in values are indicative defaults. No regulatory disclosure integration is provided.
+          {t('carbon.disclaimer')}
         </span>
       </div>
     </div>

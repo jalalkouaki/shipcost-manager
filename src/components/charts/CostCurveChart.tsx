@@ -1,12 +1,14 @@
 import React, { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceDot } from 'recharts';
-import { useScenario } from '../../context/ScenarioContext';
+import { useScenario } from '../../context/useScenario';
 import { LineChart as LineChartIcon } from 'lucide-react';
 import { formatCurrency, formatCompactCurrency } from '../../utils/format';
 
 const EXECUTIVE_PALETTE = ['#2563eb', '#059669', '#d97706', '#7c3aed', '#0891b2', '#db2777'];
 
 export const CostCurveChart: React.FC = () => {
+  const { t } = useTranslation();
   const { activeScenario, results, settings } = useScenario();
 
   const data = useMemo(() => {
@@ -45,10 +47,10 @@ export const CostCurveChart: React.FC = () => {
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Total Cost Curves (EOQ Convexity)
+              {t('charts.curveTitle')}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Total annual expenditure vs. order quantity Q (minimum marks EOQ)
+              {t('charts.curveSubtitle')}
             </p>
           </div>
         </div>
@@ -70,7 +72,7 @@ export const CostCurveChart: React.FC = () => {
               type="number"
               domain={['dataMin', 'dataMax']}
               tickFormatter={(val) => val >= 1000 ? `${(val / 1000).toFixed(0)}k` : val.toLocaleString()}
-              label={{ value: 'Order Quantity (Q)', position: 'insideBottom', offset: -10, fill: '#64748b', fontSize: 11 }}
+              label={{ value: t('charts.orderQuantityX'), position: 'insideBottom', offset: -10, fill: '#64748b', fontSize: 11 }}
             />
             <YAxis
               stroke="#64748b"
@@ -84,7 +86,7 @@ export const CostCurveChart: React.FC = () => {
                 formatCurrency(Number(value), currencySymbol),
                 undefined
               ]}
-              labelFormatter={(label) => `Order Size: ${Number(label).toLocaleString()} units`}
+              labelFormatter={(label) => t('charts.orderSizeTooltip', { qty: Number(label).toLocaleString() })}
               contentStyle={{
                 backgroundColor: '#0f172a',
                 border: '1px solid #1e293b',

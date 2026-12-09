@@ -3,6 +3,7 @@
 
 import os
 import sys
+import json
 import signal
 import socket
 import threading
@@ -14,7 +15,6 @@ from tkinter import ttk, messagebox
 from tkinter.scrolledtext import ScrolledText
 
 PROJECT_DIR = os.path.dirname(os.path.abspath(__file__))
-VITE_URL = "http://localhost:5173"
 MANAGER_URL = "http://localhost:9000"
 
 # Ensure user binaries and Node 22 (e.g. ~/.nodejs/bin, ~/.local/bin) are prioritized in PATH
@@ -29,6 +29,38 @@ for d in reversed(extra_bin_dirs):
     if os.path.isdir(d) and d not in path_parts:
         path_parts.insert(0, d)
 os.environ["PATH"] = os.pathsep.join(path_parts)
+
+
+MANAGER_CONFIG_PATH = os.path.join(PROJECT_DIR, "server-manager", "config.json")
+
+
+def load_saved_app_config() -> dict:
+    """Read saved websiteTitle and appPort from server-manager/config.json."""
+    try:
+        with open(MANAGER_CONFIG_PATH, "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+            if isinstance(data, dict):
+                return data
+    except (OSError, ValueError, TypeError):
+        pass
+    return {}
+
+
+def load_saved_app_title() -> str:
+    """Read the saved websiteTitle from server-manager/config.json."""
+    title = str(load_saved_app_config().get("websiteTitle", "")).strip()
+    return title if title else "ShipCost Optimizer"
+
+
+def load_saved_app_port() -> int:
+    """Read the saved appPort (1024-65535) from server-manager/config.json."""
+    try:
+        port = int(load_saved_app_config().get("appPort", 5173))
+        if 1024 <= port <= 65535:
+            return port
+    except (ValueError, TypeError):
+        pass
+    return 5173
 
 
 def is_port_open(port: int, host: str = "127.0.0.1", timeout: float = 0.25) -> bool:
@@ -86,6 +118,8 @@ class ServerManagerGUI:
 
         # Dictionary of active child processes: { "vite": proc, "manager": proc }
         self.processes = {}
+        self.running_vite_port = None
+        self._vite_restarting = False
         self.ui_queue = queue.Queue()
 
         self._setup_styles()
@@ -226,8 +260,8 @@ class ServerManagerGUI:
         )
         rb_mgr.pack(side="left", padx=(0, 10))
 
-        # Auto-start toggle on open
-        self.autostart_var = tk.BooleanVar(value=True)
+        # Auto-start toggle on open (disabled by default so localhost does not launch immediately)
+        self.autostart_var = tk.BooleanVar(value=False)
         cb_autostart = tk.Checkbutton(
             mode_row,
             text="Start selected services on launch",
@@ -282,7 +316,7 @@ class ServerManagerGUI:
         self.btn_open_app = tk.Button(
             btn_row,
             text="Open application",
-            command=lambda: self.open_browser(VITE_URL),
+            command=lambda: self.open_browser(f"http://localhost:{load_saved_app_port()}"),
             font=(self.ui_font, 9, "bold"),
             bg="#17835D",
             fg="#ffffff",
@@ -378,10 +412,17 @@ class ServerManagerGUI:
             pass
 
     def _maybe_autostart(self):
-        """Automatically trigger server start if ports are offline and autostart is enabled."""
+        """Automatically trigger server start if enabled in GUI or Server Manager config."""
         if self.autostart_var.get():
             self.append_log("Auto-start enabled: checking selected services...\n")
             self.start_server()
+            return
+        if load_saved_app_config().get("autoStartWebApp"):
+            app_port = load_saved_app_port()
+            if "vite" not in self.processes and not is_port_open(app_port):
+                self.append_log(f"Auto-start web app enabled in Service Manager config: starting on localhost:{app_port}...\n")
+                self._start_vite_on_port(app_port)
+                self.btn_stop.config(state="normal", bg=self.danger, fg="#ffffff")
 
     def append_log(self, text: str):
         try:
@@ -400,21 +441,27 @@ class ServerManagerGUI:
         self.append_log(f"Opening browser at: {url}\n")
         webbrowser.open(url)
 
+    def _start_vite_on_port(self, app_port: int):
+        cmd = ["npm", "run", "dev"] if app_port == 5173 else ["npm", "run", "dev", "--", "--port", str(app_port)]
+        self.running_vite_port = app_port
+        self._start_target(
+            "vite",
+            cmd,
+            PROJECT_DIR,
+            f"Vite Dev Server (localhost:{app_port})"
+        )
+
     def start_server(self):
         target = self.target_var.get()
         started_any = False
+        app_port = load_saved_app_port()
 
         if target in ("both", "vite"):
-            if "vite" not in self.processes and not is_port_open(5173):
-                self._start_target(
-                    "vite",
-                    ["npm", "run", "dev"],
-                    PROJECT_DIR,
-                    "Vite Dev Server (localhost:5173)"
-                )
+            if "vite" not in self.processes and not is_port_open(app_port):
+                self._start_vite_on_port(app_port)
                 started_any = True
-            elif is_port_open(5173):
-                self.append_log("Notice: Vite is already running on localhost:5173.\n")
+            elif is_port_open(app_port):
+                self.append_log(f"Notice: Vite is already running on localhost:{app_port}.\n")
 
         if target in ("both", "manager"):
             if "manager" not in self.processes and not is_port_open(9000):
@@ -434,8 +481,12 @@ class ServerManagerGUI:
     def _start_target(self, key: str, cmd: list, cwd: str, target_name: str):
         self.append_log(f"\n--- Starting {target_name} ---\n")
         try:
+            env = os.environ.copy()
+            if key == "vite":
+                env["VITE_APP_TITLE"] = load_saved_app_title()
             kwargs = {
                 "cwd": cwd,
+                "env": env,
                 "stdout": subprocess.PIPE,
                 "stderr": subprocess.STDOUT,
                 "text": True,
@@ -467,6 +518,8 @@ class ServerManagerGUI:
     def _on_process_exit(self, key: str, target_name: str, return_code: int):
         self.append_log(f"\n--- {target_name} stopped (exit code: {return_code}) ---\n")
         self.processes.pop(key, None)
+        if key == "vite":
+            self.running_vite_port = None
         if not self.processes:
             self.btn_start.config(state="normal", bg=self.brand)
             self.btn_stop.config(state="disabled", bg="#E8ECF2", fg=self.text_muted)
@@ -478,6 +531,7 @@ class ServerManagerGUI:
         self.append_log("\nStopping servers...\n")
         active = list(self.processes.items())
         self.processes.clear()
+        self.running_vite_port = None
 
         def kill_task():
             for key, proc in active:
@@ -498,8 +552,39 @@ class ServerManagerGUI:
             proc = self.processes[key]
             if proc.poll() is not None:
                 self.processes.pop(key, None)
+                if key == "vite":
+                    self.running_vite_port = None
 
-        vite_live = is_port_open(5173)
+        app_port = load_saved_app_port()
+
+        # If GUI started Vite on an old port and config.json changed appPort, stop old port & restart on new port
+        if (
+            "vite" in self.processes
+            and self.running_vite_port is not None
+            and self.running_vite_port != app_port
+            and not self._vite_restarting
+        ):
+            self._vite_restarting = True
+            old_port = self.running_vite_port
+            old_proc = self.processes.pop("vite")
+            self.append_log(f"\nPort changed ({old_port} -> {app_port}): closing port {old_port} and restarting Vite...\n")
+
+            def restart_vite_task():
+                try:
+                    terminate_process_tree(old_proc)
+                except Exception as exc:
+                    self._safe_after(0, self.append_log, f"Error stopping old Vite port {old_port}: {exc}\n")
+
+                def finish_restart():
+                    self._vite_restarting = False
+                    if not is_port_open(app_port):
+                        self._start_vite_on_port(app_port)
+
+                self._safe_after(150, finish_restart)
+
+            threading.Thread(target=restart_vite_task, daemon=True).start()
+
+        vite_live = is_port_open(app_port)
         manager_live = is_port_open(9000)
         target = self.target_var.get()
 
@@ -508,7 +593,7 @@ class ServerManagerGUI:
             if vite_live:
                 self.status_dot.config(fg=self.success)
                 self.status_text.config(
-                    text="Online — Web app on localhost:5173",
+                    text=f"Online — Web app on localhost:{app_port}",
                     fg=self.success
                 )
             else:

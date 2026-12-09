@@ -71,6 +71,16 @@ const DEFAULT_PROFILES: ShippingProfile[] = [
   } as FCLProfile,
 ];
 
+function hasBinaryControlChars(sample: string): boolean {
+  for (let i = 0; i < sample.length; i++) {
+    const code = sample.charCodeAt(i);
+    if (code <= 0x08 || (code >= 0x0E && code <= 0x1F)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /**
  * Parses any CSV file (multi-section exported CSV, legacy summary CSV, or custom spreadsheet)
  * into a complete, ready-to-run Scenario.
@@ -87,7 +97,7 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
   }
 
   // Reject binary data
-  if (csvContent.includes('\0') || /[\x00-\x08\x0E-\x1F]/.test(csvContent.slice(0, 500))) {
+  if (hasBinaryControlChars(csvContent.slice(0, 500))) {
     return {
       success: false,
       error: 'The file contains binary or corrupted data and cannot be parsed as a text CSV.',

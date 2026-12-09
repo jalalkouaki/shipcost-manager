@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
-import { useScenario } from '../context/ScenarioContext';
+import { useTranslation } from 'react-i18next';
+import { useScenario } from '../context/useScenario';
 import type { VolumeTier } from '../types';
 import { Box, Plus, Trash2, Tag, ChevronDown, ChevronUp } from 'lucide-react';
 import { formatCurrency } from '../utils/format';
 
 export const ProductForm: React.FC = () => {
+  const { t } = useTranslation();
   const { activeScenario, updateActiveScenario, demandMultiplier, settings } = useScenario();
   const [showTiers, setShowTiers] = useState(false);
 
@@ -89,10 +91,10 @@ export const ProductForm: React.FC = () => {
         </div>
         <div>
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-            Product & Inventory Baseline
+            {t('product.title')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Define SKU financials, import tariffs, and carrying rates
+            {t('product.subtitle')}
           </p>
         </div>
       </div>
@@ -100,7 +102,7 @@ export const ProductForm: React.FC = () => {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-            Base Unit Cost ({settings.currency})
+            {t('product.unitCost', { currency: settings.currency })}
           </label>
           <input
             type="number"
@@ -116,7 +118,7 @@ export const ProductForm: React.FC = () => {
 
         <div>
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-            Import Tariff (%)
+            {t('product.dutyRate')}
           </label>
           <input
             type="number"
@@ -133,10 +135,10 @@ export const ProductForm: React.FC = () => {
 
         <div>
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 flex items-center justify-between uppercase tracking-wider">
-            <span>Annual Demand</span>
+            <span>{t('product.annualDemand')}</span>
             {isDemandAdjusted && (
               <span className="text-[11px] text-amber-600 dark:text-amber-400 font-bold">
-                evaluating: {adjustedDemand.toLocaleString()}
+                {t('product.evaluating', { qty: adjustedDemand.toLocaleString() })}
               </span>
             )}
           </label>
@@ -154,7 +156,7 @@ export const ProductForm: React.FC = () => {
 
         <div>
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-            Holding Rate (% / yr)
+            {t('product.holdingRate')}
           </label>
           <input
             type="number"
@@ -171,7 +173,7 @@ export const ProductForm: React.FC = () => {
 
         <div>
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-            Safety Stock Buffer (Units)
+            {t('product.safetyStock')}
           </label>
           <input
             type="number"
@@ -187,7 +189,7 @@ export const ProductForm: React.FC = () => {
 
         <div>
           <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-            Unit Weight (kg)
+            {t('product.weightKg')}
           </label>
           <input
             type="number"
@@ -202,9 +204,9 @@ export const ProductForm: React.FC = () => {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 uppercase tracking-wider">Daily Demand Variability (CV %)</label>
+          <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 uppercase tracking-wider">{t('product.demandCvPct')}</label>
           <input type="number" name="demandCvPct" min="0" max="300" step="1" value={!product.demandCvPct ? '' : product.demandCvPct} placeholder="0" onChange={handleChange} className={inputClass} />
-          <p className="mt-1 text-[10px] text-slate-400">Used by lead-time demand risk estimates and simulation.</p>
+          <p className="mt-1 text-[10px] text-slate-400">{t('product.demandCvHint')}</p>
         </div>
       </div>
 
@@ -216,7 +218,7 @@ export const ProductForm: React.FC = () => {
         >
           <span className="flex items-center gap-1.5 uppercase tracking-wider">
             <Tag size={13} className="text-emerald-500" />
-            Supplier Tiered Volume Discounts ({priceBreaks.length} brackets)
+            {t('product.volumeDiscounts', { count: priceBreaks.length })}
           </span>
           {showTiers ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
         </button>
@@ -225,26 +227,26 @@ export const ProductForm: React.FC = () => {
           <div className="mt-3 space-y-3 bg-slate-50/80 dark:bg-slate-950/60 p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-800 animate-in fade-in duration-150">
             <div className="flex justify-between items-center text-xs">
               <span className="text-slate-500 dark:text-slate-400">
-                Define price discounts triggered at specific order quantities:
+                {t('product.tiersDescription')}
               </span>
               <button
                 type="button"
                 onClick={addPriceTier}
                 className="flex items-center gap-1 text-[11px] font-bold px-2 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg transition-colors cursor-pointer"
               >
-                <Plus size={12} /> Add Tier
+                <Plus size={12} /> {t('product.addTier')}
               </button>
             </div>
 
             {priceBreaks.length === 0 ? (
               <p className="text-xs text-slate-400 italic text-center py-2">
-                No quantity price tiers active. The base cost of {formatCurrency(product.unitCost, settings.currency)} applies across all quantities.
+                {t('product.noTiers', { cost: formatCurrency(product.unitCost, settings.currency) })}
               </p>
             ) : (
               <div className="space-y-2">
                 {priceBreaks.map((tier, idx) => (
                   <div key={idx} className="flex items-center gap-2 text-xs">
-                    <span className="text-slate-500 font-medium w-16">Min Qty:</span>
+                    <span className="text-slate-500 font-medium w-16">{t('product.minQty')}</span>
                     <input
                       type="number"
                       min="1"
@@ -253,7 +255,7 @@ export const ProductForm: React.FC = () => {
                       onChange={(e) => updatePriceTier(idx, { minQty: Math.max(1, parseInt(e.target.value) || 1) })}
                       className="w-24 px-2 py-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-900 dark:text-slate-100 font-bold tabular-nums"
                     />
-                    <span className="text-slate-500 font-medium">units &rarr; Cost:</span>
+                    <span className="text-slate-500 font-medium">{t('product.unitsToCost')}</span>
                     <input
                       type="number"
                       min="0.01"

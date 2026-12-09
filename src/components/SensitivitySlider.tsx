@@ -1,8 +1,10 @@
 import React from 'react';
-import { useScenario } from '../context/ScenarioContext';
+import { useTranslation } from 'react-i18next';
+import { useScenario } from '../context/useScenario';
 import { Sliders } from 'lucide-react';
 
 export const SensitivitySlider: React.FC = () => {
+  const { t } = useTranslation();
   const { demandMultiplier, setDemandMultiplier } = useScenario();
 
   return (
@@ -13,10 +15,10 @@ export const SensitivitySlider: React.FC = () => {
         </div>
         <div>
           <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-            Sensitivity Analysis (&plusmn;50% Demand)
+            {t('sensitivity.title')}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Simulate demand shocks to test policy resilience
+            {t('sensitivity.subtitle')}
           </p>
         </div>
       </div>
@@ -37,14 +39,17 @@ export const SensitivitySlider: React.FC = () => {
 
       <div className="text-center mt-4 flex items-center justify-center gap-3">
         <span className="inline-flex items-center px-3 py-1 bg-brand-50 dark:bg-brand-950/60 text-brand-700 dark:text-brand-300 font-bold rounded-full text-xs border border-brand-200/60 dark:border-brand-800/60 tabular-nums">
-          Multiplier: {(demandMultiplier * 100).toFixed(0)}% ({demandMultiplier >= 1 ? `+${((demandMultiplier - 1) * 100).toFixed(0)}%` : `-${((1 - demandMultiplier) * 100).toFixed(0)}%`})
+          {t('sensitivity.multiplier', {
+            pct: (demandMultiplier * 100).toFixed(0),
+            delta: demandMultiplier >= 1 ? `+${((demandMultiplier - 1) * 100).toFixed(0)}%` : `-${((1 - demandMultiplier) * 100).toFixed(0)}%`,
+          })}
         </span>
         {demandMultiplier !== 1 && (
           <button
             onClick={() => setDemandMultiplier(1)}
             className="text-xs font-semibold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors underline cursor-pointer"
           >
-            Reset
+            {t('sensitivity.reset')}
           </button>
         )}
       </div>

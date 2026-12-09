@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { useScenario } from '../context/ScenarioContext';
+import { useTranslation } from 'react-i18next';
+import { useScenario } from '../context/useScenario';
 import { Landmark, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { formatCurrency } from '../utils/format';
 import { appendAuditEntry } from '../utils/scenarioRecords';
@@ -7,6 +8,7 @@ import { isSafeHttpUrl, MAX_QUOTE_HISTORY } from '../utils/scenarioValidation';
 import { latestValidQuote } from '../utils/quoteHistory';
 
 export const IncotermsComparison: React.FC = () => {
+  const { t } = useTranslation();
   const { activeScenario, results, isAnalysisFresh, settings, updateActiveScenario } = useScenario();
   const [cifSupplierQuote, setCifSupplierQuote] = useState<number>(0);
   const [ddpSupplierQuote, setDdpSupplierQuote] = useState<number>(0);
@@ -54,20 +56,20 @@ export const IncotermsComparison: React.FC = () => {
 
   const saveQuote = () => {
     if (history.length >= MAX_QUOTE_HISTORY) {
-      setQuoteFeedback(`This scenario already has the maximum of ${MAX_QUOTE_HISTORY} quotes.`);
+      setQuoteFeedback(t('incoterms.maxQuotes', { max: MAX_QUOTE_HISTORY }));
       return;
     }
     const price = quoteTerm === 'CIF' ? effectiveCif : quoteTerm === 'DDP' ? effectiveDdp : fobLandedUnitCost;
     if (!Number.isFinite(price) || price <= 0) {
-      setQuoteFeedback('Enter a positive quote before saving.');
+      setQuoteFeedback(t('incoterms.positiveQuote'));
       return;
     }
     if (sourceUrl.trim() && !isSafeHttpUrl(sourceUrl.trim())) {
-      setQuoteFeedback('Quote source must be a safe HTTP or HTTPS URL.');
+      setQuoteFeedback(t('incoterms.invalidUrl'));
       return;
     }
     const item = {
-      id: crypto.randomUUID(), supplier: supplier.trim() || 'Unnamed supplier', term: quoteTerm,
+      id: crypto.randomUUID(), supplier: supplier.trim() || t('incoterms.unnamedSupplier'), term: quoteTerm,
       unitPrice: price, currency, deliveryPoint: deliveryPoint.trim(), includesDuty,
       validUntil, capturedAt: new Date().toISOString(), sourceUrl: sourceUrl.trim(), notes: quoteNotes.trim(),
     };
@@ -107,10 +109,10 @@ export const IncotermsComparison: React.FC = () => {
         </div>
         <div>
           <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-            Incoterms Strategic Decision Matrix (FOB vs. CIF vs. DDP)
+            {t('incoterms.title')}
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Compare buyer-managed forwarder contracts against supplier all-inclusive freight quotes
+            {t('incoterms.subtitle')}
           </p>
         </div>
       </div>
@@ -121,30 +123,30 @@ export const IncotermsComparison: React.FC = () => {
           <div>
             <div className="flex justify-between items-center mb-3">
               <span className="text-xs font-bold px-2 py-0.5 rounded bg-brand-600 text-white uppercase tracking-wider">
-                FOB &bull; BUYER CONTROLLED
+                {t('incoterms.fobBadge')}
               </span>
               <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
-                Self-Managed
+                {t('incoterms.selfManaged')}
               </span>
             </div>
             <h4 className="font-extrabold text-base text-slate-900 dark:text-slate-100 mb-1">
-              FOB via {bestProfile?.name}
+              {t('incoterms.fobVia', { name: bestProfile?.name })}
             </h4>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-4">
-              Buyer arranges freight with forwarder. Full schedule and demurrage visibility.
+              {t('incoterms.fobDesc')}
             </p>
 
             <div className="space-y-2 text-xs">
               <div className="flex justify-between items-center">
-                <span className="text-slate-500">Effective Landed Cost:</span>
+                <span className="text-slate-500">{t('incoterms.effectiveLandedCost')}</span>
                 <span className="font-extrabold text-base text-brand-600 dark:text-brand-400 tabular-nums">
-                  {formatCurrency(fobLandedUnitCost, currency)} / unit
+                  {t('incoterms.perUnit', { value: formatCurrency(fobLandedUnitCost, currency) })}
                 </span>
               </div>
               <div className="flex justify-between items-center pt-2 border-t border-brand-100 dark:border-brand-900/40">
-                <span className="text-slate-500 font-medium">Total Landed Spend:</span>
+                <span className="text-slate-500 font-medium">{t('incoterms.totalLandedSpend')}</span>
                 <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                  {formatCurrency(fobAnnualTotal, currency)} / yr
+                  {t('incoterms.perYr', { value: formatCurrency(fobAnnualTotal, currency) })}
                 </span>
               </div>
             </div>
@@ -152,7 +154,7 @@ export const IncotermsComparison: React.FC = () => {
 
           <div className="mt-4 pt-3 border-t border-brand-100 dark:border-brand-900/40 flex items-center gap-1.5 text-xs text-brand-700 dark:text-brand-300 font-bold">
             <CheckCircle2 size={14} className="text-brand-500" />
-            Optimal logistics control & lowest cost
+            {t('incoterms.optimalControl')}
           </div>
         </div>
 
@@ -161,19 +163,19 @@ export const IncotermsComparison: React.FC = () => {
           <div>
             <div className="flex justify-between items-center mb-3">
               <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                CIF &bull; PORT OF ENTRY
+                {t('incoterms.cifBadge')}
               </span>
             </div>
             <h4 className="font-extrabold text-base text-slate-900 dark:text-slate-100 mb-1">
-              Supplier CIF Quote
+              {t('incoterms.cifTitle')}
             </h4>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-              Supplier arranges ocean voyage and insurance to your destination port.
+              {t('incoterms.cifDesc')}
             </p>
 
             <div className="mb-3">
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                Supplier CIF Quote / Unit ({currency}):
+                {t('incoterms.cifLabel', { currency })}
               </label>
               <input
                 type="number"
@@ -186,13 +188,13 @@ export const IncotermsComparison: React.FC = () => {
 
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between items-center">
-                <span className="text-slate-500">Total Landed Spend:</span>
+                <span className="text-slate-500">{t('incoterms.totalLandedSpend')}</span>
                 <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                  {formatCurrency(cifAnnualTotal, currency)} / yr
+                  {t('incoterms.perYr', { value: formatCurrency(cifAnnualTotal, currency) })}
                 </span>
               </div>
               <div className="flex justify-between items-center text-red-500 font-semibold">
-                <span>Supplier Markup vs FOB:</span>
+                <span>{t('incoterms.supplierMarkup')}</span>
                 <span className="tabular-nums">
                   +{formatCurrency(Math.max(0, cifSavings), currency)}
                 </span>
@@ -202,8 +204,8 @@ export const IncotermsComparison: React.FC = () => {
 
           <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-slate-800/80 text-[11px] text-slate-500">
             {cifSavings > 0
-              ? `Switching to FOB saves ${formatCurrency(cifSavings, currency)}/year`
-              : 'CIF quote is competitive with FOB'}
+              ? t('incoterms.cifSaves', { amount: formatCurrency(cifSavings, currency) })
+              : t('incoterms.cifCompetitive')}
           </div>
         </div>
 
@@ -212,19 +214,19 @@ export const IncotermsComparison: React.FC = () => {
           <div>
             <div className="flex justify-between items-center mb-3">
               <span className="text-xs font-bold px-2 py-0.5 rounded bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300 uppercase tracking-wider">
-                DDP &bull; DOOR-TO-DOOR
+                {t('incoterms.ddpBadge')}
               </span>
             </div>
             <h4 className="font-extrabold text-base text-slate-900 dark:text-slate-100 mb-1">
-              Supplier DDP Quote
+              {t('incoterms.ddpTitle')}
             </h4>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-3">
-              Turnkey supplier delivery: all tariffs, customs, and domestic drayage paid.
+              {t('incoterms.ddpDesc')}
             </p>
 
             <div className="mb-3">
               <label className="block text-[11px] font-semibold text-slate-500 mb-1">
-                Supplier DDP Quote / Unit ({currency}):
+                {t('incoterms.ddpLabel', { currency })}
               </label>
               <input
                 type="number"
@@ -237,13 +239,13 @@ export const IncotermsComparison: React.FC = () => {
 
             <div className="space-y-1.5 text-xs">
               <div className="flex justify-between items-center">
-                <span className="text-slate-500">Total Landed Spend:</span>
+                <span className="text-slate-500">{t('incoterms.totalLandedSpend')}</span>
                 <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                  {formatCurrency(ddpAnnualTotal, currency)} / yr
+                  {t('incoterms.perYr', { value: formatCurrency(ddpAnnualTotal, currency) })}
                 </span>
               </div>
               <div className="flex justify-between items-center text-red-500 font-semibold">
-                <span>Supplier Convenience Markup:</span>
+                <span>{t('incoterms.convenienceMarkup')}</span>
                 <span className="tabular-nums">
                   +{formatCurrency(Math.max(0, ddpSavings), currency)}
                 </span>
@@ -253,27 +255,27 @@ export const IncotermsComparison: React.FC = () => {
 
           <div className="mt-4 pt-3 border-t border-slate-200/60 dark:border-slate-800/80 text-[11px] text-slate-500">
             {ddpSavings > 0
-              ? `Managing your own freight saves ${formatCurrency(ddpSavings, currency)}/year`
-              : 'DDP quote is cost-effective'}
+              ? t('incoterms.ddpSaves', { amount: formatCurrency(ddpSavings, currency) })
+              : t('incoterms.ddpCompetitive')}
           </div>
         </div>
       </div>
 
       <details className="mt-5 border-t border-slate-200 dark:border-slate-800 pt-4">
-        <summary className="cursor-pointer text-xs font-bold">Quote history and evidence ({history.length})</summary>
-        <p className="mt-2 text-xs text-slate-500">Save each supplier quote with its delivery point, duty basis, expiry, and source for an auditable comparison.</p>
+        <summary className="cursor-pointer text-xs font-bold">{t('incoterms.historySummary', { count: history.length })}</summary>
+        <p className="mt-2 text-xs text-slate-500">{t('incoterms.historySubtitle')}</p>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mt-3">
           <select value={quoteTerm} onChange={e => setQuoteTerm(e.target.value as typeof quoteTerm)} className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700"><option value="FOB">FOB</option><option value="CIF">CIF</option><option value="DDP">DDP</option></select>
-          <input aria-label="Supplier" value={supplier} onChange={e => setSupplier(e.target.value)} placeholder="Supplier" className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700" />
-          <input aria-label="Delivery point" value={deliveryPoint} onChange={e => setDeliveryPoint(e.target.value)} placeholder="Named delivery point" className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700" />
-          <input aria-label="Quote source URL" type="url" value={sourceUrl} onChange={e => setSourceUrl(e.target.value)} placeholder="Source URL" className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700" />
+          <input aria-label={t('incoterms.supplier')} value={supplier} onChange={e => setSupplier(e.target.value)} placeholder={t('incoterms.supplier')} className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700" />
+          <input aria-label={t('incoterms.deliveryPoint')} value={deliveryPoint} onChange={e => setDeliveryPoint(e.target.value)} placeholder={t('incoterms.deliveryPoint')} className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700" />
+          <input aria-label={t('incoterms.sourceUrl')} type="url" value={sourceUrl} onChange={e => setSourceUrl(e.target.value)} placeholder={t('incoterms.sourceUrl')} className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700" />
           <input aria-label="Quote expiry" type="date" value={validUntil} onChange={e => setValidUntil(e.target.value)} className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700" />
-          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={includesDuty} onChange={e => setIncludesDuty(e.target.checked)} /> Quote includes import duty</label>
-          <input aria-label="Quote notes" value={quoteNotes} onChange={e => setQuoteNotes(e.target.value)} placeholder="Notes" className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700" />
-          <button onClick={saveQuote} className="flex items-center justify-center gap-1 rounded-lg bg-brand-600 px-3 py-2 text-xs font-bold text-white"><Plus size={14} /> Save current quote</button>
+          <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={includesDuty} onChange={e => setIncludesDuty(e.target.checked)} /> {t('incoterms.includesDuty')}</label>
+          <input aria-label={t('incoterms.notes')} value={quoteNotes} onChange={e => setQuoteNotes(e.target.value)} placeholder={t('incoterms.notes')} className="rounded-lg border px-2 py-2 text-xs dark:bg-slate-950 dark:border-slate-700" />
+          <button onClick={saveQuote} className="flex items-center justify-center gap-1 rounded-lg bg-brand-600 px-3 py-2 text-xs font-bold text-white"><Plus size={14} /> {t('incoterms.saveQuote')}</button>
         </div>
         {quoteFeedback && <p className="mt-2 text-xs text-red-600" role="alert">{quoteFeedback}</p>}
-        <ul className="mt-3 space-y-2">{history.map(quote => <li key={quote.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 dark:bg-slate-950 p-3 text-xs"><div><strong>{quote.supplier} · {quote.term}</strong><div className="text-slate-500">{formatCurrency(quote.unitPrice, quote.currency)} / unit · {quote.deliveryPoint || 'No delivery point'} · Duty {quote.includesDuty ? 'included' : 'excluded'} · Captured {new Date(quote.capturedAt).toLocaleDateString()}{quote.validUntil ? ` · Valid until ${quote.validUntil}` : ''}</div>{quote.sourceUrl && <a className="text-brand-600 underline" target="_blank" rel="noreferrer" href={quote.sourceUrl}>Source</a>}{quote.notes && <div className="text-slate-500">{quote.notes}</div>}</div><button aria-label={`Delete quote from ${quote.supplier}`} onClick={() => removeQuote(quote.id)} className="text-red-500"><Trash2 size={14} /></button></li>)}</ul>
+        <ul className="mt-3 space-y-2">{history.map(quote => <li key={quote.id} className="flex items-center justify-between gap-3 rounded-lg bg-slate-50 dark:bg-slate-950 p-3 text-xs"><div><strong>{quote.supplier} · {quote.term}</strong><div className="text-slate-500">{t('incoterms.perUnit', { value: formatCurrency(quote.unitPrice, quote.currency) })} · {quote.deliveryPoint || t('incoterms.noDeliveryPoint')} · {quote.includesDuty ? t('incoterms.dutyIncluded') : t('incoterms.dutyExcluded')} · {t('incoterms.captured', { date: new Date(quote.capturedAt).toLocaleDateString() })}{quote.validUntil ? ` · ${t('incoterms.validUntil', { date: quote.validUntil })}` : ''}</div>{quote.sourceUrl && <a className="text-brand-600 underline" target="_blank" rel="noreferrer" href={quote.sourceUrl}>{t('incoterms.source')}</a>}{quote.notes && <div className="text-slate-500">{quote.notes}</div>}</div><button aria-label={`Delete quote from ${quote.supplier}`} onClick={() => removeQuote(quote.id)} className="text-red-500"><Trash2 size={14} /></button></li>)}</ul>
       </details>
     </div>
   );

@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { useScenario } from '../context/ScenarioContext';
+import { useTranslation } from 'react-i18next';
+import { useScenario } from '../context/useScenario';
 import { ShieldAlert, Play, CheckCircle2, Clock, Activity } from 'lucide-react';
 import { simulateReplenishment } from '../utils/stockoutSimulation';
 
 export const LeadTimeStockoutSimulator: React.FC = () => {
+  const { t } = useTranslation();
   const { activeScenario, results, isAnalysisFresh, demandMultiplier } = useScenario();
   const [isSimulating, setIsSimulating] = useState(false);
   const [simulationProfileId, setSimulationProfileId] = useState('');
@@ -50,10 +52,10 @@ export const LeadTimeStockoutSimulator: React.FC = () => {
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-              Lead Time Volatility & Stockout Risk Simulator
+              {t('stockout.title')}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              1,000 seeded cycles using normal lead-time and daily-demand variability ({activeScenario.product.demandCvPct ?? 20}% demand CV)
+              {t('stockout.subtitle', { cv: activeScenario.product.demandCvPct ?? 20 })}
             </p>
           </div>
         </div>
@@ -68,7 +70,7 @@ export const LeadTimeStockoutSimulator: React.FC = () => {
           className="flex items-center gap-1.5 px-3.5 py-1.5 bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white text-xs font-bold rounded-xl transition-all shadow-sm shadow-amber-600/20 cursor-pointer disabled:opacity-70"
         >
           {isSimulating ? <Activity size={14} className="animate-spin" /> : <Play size={14} fill="currentColor" />}
-          <span>{isSimulating ? 'Simulating 1,000 Cycles...' : 'Run Monte Carlo (1k Cycles)'}</span>
+          <span>{isSimulating ? t('stockout.simulatingBtn') : t('stockout.simulateBtn')}</span>
         </button>
         </div>
       </div>
@@ -96,26 +98,26 @@ export const LeadTimeStockoutSimulator: React.FC = () => {
                       : 'bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300'
                   }`}
                 >
-                  {isSafe ? 'Low Stockout Risk' : 'Moderate Volatility'}
+                  {isSafe ? t('stockout.lowRisk') : t('stockout.moderateVolatility')}
                 </span>
               </div>
 
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800">
                   <div className="text-slate-400 text-[10px] font-medium uppercase tracking-wider mb-0.5">
-                    Reorder Point (ROP)
+                    {t('stockout.rop')}
                   </div>
                   <div className="font-extrabold text-sm text-slate-900 dark:text-slate-100 tabular-nums">
-                    {s.reorderPoint.toLocaleString()} <span className="text-[10px] font-normal text-slate-500">units</span>
+                    {s.reorderPoint.toLocaleString()} <span className="text-[10px] font-normal text-slate-500">{t('stockout.units')}</span>
                   </div>
                 </div>
 
                 <div className="p-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-100 dark:border-slate-800">
                   <div className="text-slate-400 text-[10px] font-medium uppercase tracking-wider mb-0.5">
-                    Rec. Safety Stock
+                    {t('stockout.recSafetyStock')}
                   </div>
                   <div className="font-extrabold text-sm text-brand-600 dark:text-brand-400 tabular-nums">
-                    {s.recommendedSafetyStock.toLocaleString()} <span className="text-[10px] font-normal text-slate-500">units</span>
+                    {s.recommendedSafetyStock.toLocaleString()} <span className="text-[10px] font-normal text-slate-500">{t('stockout.units')}</span>
                   </div>
                 </div>
               </div>
@@ -123,7 +125,7 @@ export const LeadTimeStockoutSimulator: React.FC = () => {
               <div className="space-y-1.5 text-xs pt-1">
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                    <Clock size={12} /> Stockout Probability:
+                    <Clock size={12} /> {t('stockout.stockoutProb')}
                   </span>
                   <span className={`font-bold tabular-nums ${isSafe ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
                     {s.stockoutProbabilityPct}%
@@ -131,7 +133,7 @@ export const LeadTimeStockoutSimulator: React.FC = () => {
                 </div>
 
                 <div className="flex justify-between items-center">
-                  <span className="text-slate-500 dark:text-slate-400">Projected Fill Rate:</span>
+                  <span className="text-slate-500 dark:text-slate-400">{t('stockout.projectedFillRate')}</span>
                   <span className="font-bold text-slate-800 dark:text-slate-200 tabular-nums">
                     {s.simulatedFillRatePct}%
                   </span>
@@ -148,32 +150,32 @@ export const LeadTimeStockoutSimulator: React.FC = () => {
           <div className="flex items-center gap-2 mb-2">
             <CheckCircle2 size={16} className="text-emerald-600 dark:text-emerald-400" />
             <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200 uppercase tracking-wider">
-              Monte Carlo Output ({simulationResult.cyclesRun.toLocaleString()} Simulated Voyages)
+              {t('stockout.mcOutput', { cycles: simulationResult.cyclesRun.toLocaleString() })}
             </span>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
             <div>
-              <span className="text-slate-500 block text-[11px]">Observed Avg Transit:</span>
+              <span className="text-slate-500 block text-[11px]">{t('stockout.observedAvgTransit')}</span>
               <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                {simulationResult.avgLeadTimeObserved} days
+                {t('stockout.days', { value: simulationResult.avgLeadTimeObserved })}
               </span>
             </div>
             <div>
-              <span className="text-slate-500 block text-[11px]">Stockout Incidents:</span>
+              <span className="text-slate-500 block text-[11px]">{t('stockout.stockoutIncidents')}</span>
               <span className="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                 {simulationResult.stockoutEvents} / {simulationResult.cyclesRun}
               </span>
             </div>
             <div>
-              <span className="text-slate-500 block text-[11px]">Simulated Fill Rate:</span>
+              <span className="text-slate-500 block text-[11px]">{t('stockout.simulatedFillRate')}</span>
               <span className="font-bold text-emerald-700 dark:text-emerald-400 tabular-nums text-sm">
                 {simulationResult.simulatedFillRate}%
               </span>
             </div>
             <div>
-              <span className="text-slate-500 block text-[11px]">Risk Mitigation:</span>
+              <span className="text-slate-500 block text-[11px]">{t('stockout.riskMitigation')}</span>
               <span className="font-bold text-slate-900 dark:text-slate-100">
-                {simulationResult.stockoutEvents === 0 ? 'No simulated stockouts' : 'Add Buffer'}
+                {simulationResult.stockoutEvents === 0 ? t('stockout.noStockouts') : t('stockout.addBuffer')}
               </span>
             </div>
           </div>

@@ -1,21 +1,27 @@
 import React from 'react';
+import { useTranslation } from 'react-i18next';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
-import { useScenario } from '../../context/ScenarioContext';
+import { useScenario } from '../../context/useScenario';
 import { BarChart3 } from 'lucide-react';
 import { formatCurrency, formatCompactCurrency } from '../../utils/format';
 
 export const CostComparisonChart: React.FC = () => {
+  const { t } = useTranslation();
   const { activeScenario, results, settings } = useScenario();
 
   if (!activeScenario || Object.keys(results).length === 0) return null;
+
+  const purchaseLabel = t('charts.purchaseDuty');
+  const freightLabel = t('charts.freightSpend');
+  const holdingLabel = t('charts.holdingCost');
 
   const data = activeScenario.profiles.map(p => {
     const res = results[p.id];
     return {
       name: p.name,
-      'Purchase + Duty': res?.purchaseCost || 0,
-      'Freight Spend': res?.shippingCost || 0,
-      'Holding Cost': res?.holdingCost || 0,
+      [purchaseLabel]: res?.purchaseCost || 0,
+      [freightLabel]: res?.shippingCost || 0,
+      [holdingLabel]: res?.holdingCost || 0,
     };
   });
 
@@ -30,10 +36,10 @@ export const CostComparisonChart: React.FC = () => {
           </div>
           <div>
             <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
-              Annual Cost Breakdown Comparison
+              {t('charts.comparisonTitle')}
             </h3>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Purchase and duty, freight, and inventory carrying cost
+              {t('charts.comparisonSubtitle')}
             </p>
           </div>
         </div>
@@ -78,9 +84,9 @@ export const CostComparisonChart: React.FC = () => {
             <Legend
               wrapperStyle={{ paddingTop: '16px', fontSize: '12px', fontWeight: 500 }}
             />
-            <Bar dataKey="Purchase + Duty" stackId="a" fill="#7c3aed" radius={[0, 0, 0, 0]} maxBarSize={56} />
-            <Bar dataKey="Freight Spend" stackId="a" fill="#2563eb" radius={[0, 0, 0, 0]} maxBarSize={56} />
-            <Bar dataKey="Holding Cost" stackId="a" fill="#059669" radius={[6, 6, 0, 0]} maxBarSize={56} />
+            <Bar dataKey={purchaseLabel} stackId="a" fill="#7c3aed" radius={[0, 0, 0, 0]} maxBarSize={56} />
+            <Bar dataKey={freightLabel} stackId="a" fill="#2563eb" radius={[0, 0, 0, 0]} maxBarSize={56} />
+            <Bar dataKey={holdingLabel} stackId="a" fill="#059669" radius={[6, 6, 0, 0]} maxBarSize={56} />
           </BarChart>
         </ResponsiveContainer>
       </div>

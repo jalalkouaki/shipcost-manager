@@ -31,3 +31,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+server-manager/passcode.enc
+server-manager/.passcode.key
+server-manager/employer-passcode.enc
+server-manager/.employer-passcode.key

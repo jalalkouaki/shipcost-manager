@@ -1,13 +1,16 @@
-import React, { createContext, useContext, useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import i18n from '../i18n';
 import type { Scenario, ProductBase, ShippingProfile, OptimizationResult, AppSettings } from '../types';
 import { findOptimalQ } from '../utils/calculations';
 import { generateScenarioPermalink } from '../utils/permalink';
 import { loadInitialScenarios } from '../utils/scenarioStorage';
 import { migrateScenario } from '../utils/scenarioValidation';
+import { ScenarioContext } from './useScenario';
 
 const defaultSettings: AppSettings = {
   currency: 'MAD',
   defaultHoldingRate: 20,
+  language: 'en',
 };
 
 const defaultProduct: ProductBase = {
@@ -32,40 +35,8 @@ const defaultScenario: Scenario = {
   profiles: defaultProfiles,
 };
 
-interface ScenarioContextType {
-  scenarios: Scenario[];
-  activeScenarioId: string;
-  activeScenario: Scenario | undefined;
-  results: Record<string, OptimizationResult>;
-  demandMultiplier: number;
-  setDemandMultiplier: (val: number) => void;
-
-  settings: AppSettings;
-  updateSettings: (newSettings: Partial<AppSettings>) => void;
-
-  isAnalysisFresh: boolean;
-  runAnalysis: () => void;
-
-  createScenario: (name: string) => void;
-  updateActiveScenario: (updated: Scenario) => void;
-  deleteScenario: (id: string) => void;
-  setActiveScenarioId: (id: string) => void;
-  renameActiveScenario: (name: string) => void;
-
-  // Permalink sharing
-  shareActiveScenario: () => Promise<string>;
-  importScenario: (sc: Scenario) => void;
-}
-
-const ScenarioContext = createContext<ScenarioContextType | undefined>(undefined);
-
-export const useScenario = () => {
-  const ctx = useContext(ScenarioContext);
-  if (!ctx) throw new Error('useScenario must be used within a ScenarioProvider');
-  return ctx;
-};
-
 export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const hasSavedSettingsRef = useRef(Boolean(localStorage.getItem('shipcost-settings')));
   const [settings, setSettings] = useState<AppSettings>(() => {
     const saved = localStorage.getItem('shipcost-settings');
     if (saved) {
@@ -90,6 +61,38 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [activeScenarioId, setActiveScenarioId] = useState<string>(scenarios[0]?.id || 'default');
   const [demandMultiplier, setDemandMultiplier] = useState<number>(1);
   const [isAnalysisFresh, setIsAnalysisFresh] = useState<boolean>(false);
+
+  useEffect(() => {
+    let active = true;
+    fetch('/__app-config', { cache: 'no-store' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((cfg) => {
+        if (!active || !cfg) return;
+        const serverVersion = String(cfg.updatedAt || '');
+        const seenVersion = localStorage.getItem('shipcost-server-config-version') || '';
+        const shouldApplyServerConfig =
+          !hasSavedSettingsRef.current || (serverVersion && serverVersion !== seenVersion);
+
+        if (!shouldApplyServerConfig) return;
+
+        setSettings((prev) => ({
+          ...prev,
+          currency: cfg.defaultCurrency || prev.currency,
+          language: cfg.defaultLanguage || prev.language,
+        }));
+        if (cfg.defaultLanguage) {
+          localStorage.setItem('shipcost-language', cfg.defaultLanguage);
+          i18n.changeLanguage(cfg.defaultLanguage);
+        }
+        if (serverVersion) {
+          localStorage.setItem('shipcost-server-config-version', serverVersion);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     try {
