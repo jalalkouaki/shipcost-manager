@@ -149,7 +149,7 @@ export const ProductForm: React.FC = () => {
             step="1"
             value={product.annualDemand === 0 ? '' : product.annualDemand}
             onChange={handleChange}
-            placeholder="e.g. 10,000"
+            placeholder="0"
             className={`${inputClass} ${isDemandAdjusted ? 'border-amber-500 dark:border-amber-500 ring-1 ring-amber-500/20' : ''}`}
           />
         </div>
@@ -166,7 +166,7 @@ export const ProductForm: React.FC = () => {
             step="0.1"
             value={product.holdingRate === 0 ? '' : product.holdingRate}
             onChange={handleChange}
-            placeholder="e.g. 20.0"
+            placeholder="0.0"
             className={inputClass}
           />
         </div>
@@ -182,7 +182,7 @@ export const ProductForm: React.FC = () => {
             step="1"
             value={product.safetyStock === 0 ? '' : product.safetyStock}
             onChange={handleChange}
-            placeholder="e.g. 500"
+            placeholder="0"
             className={inputClass}
           />
         </div>

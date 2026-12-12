@@ -86,6 +86,94 @@
     --card: 220 22% 11%;
     --border: 216 17% 22%;
   }
+
+  /* Premade Theme 2: Executive Navy */
+  :root[data-theme="executive-navy"] {
+    --color-brand-50: #eff6ff;
+    --color-brand-100: #dbeafe;
+    --color-brand-200: #bfdbfe;
+    --color-brand-300: #93c5fd;
+    --color-brand-400: #60a5fa;
+    --color-brand-500: #2563eb;
+    --color-brand-600: #1d4ed8;
+    --color-brand-700: #1e40af;
+    --color-brand-800: #1e3a8a;
+    --color-brand-900: #172554;
+    --color-brand-950: #0f172a;
+    --color-blue-500: #0284c7;
+    --color-blue-600: #0369a1;
+    --color-slate-50: #f4f7fb;
+  }
+  :root.dark[data-theme="executive-navy"] {
+    --color-slate-900: #0f172a;
+    --color-slate-950: #090f1a;
+  }
+
+  /* Premade Theme 3: Emerald Ledger */
+  :root[data-theme="emerald-ledger"] {
+    --color-brand-50: #ecfdf5;
+    --color-brand-100: #d1fae5;
+    --color-brand-200: #a7f3d0;
+    --color-brand-300: #6ee7b7;
+    --color-brand-400: #34d399;
+    --color-brand-500: #10b981;
+    --color-brand-600: #059669;
+    --color-brand-700: #047857;
+    --color-brand-800: #065f46;
+    --color-brand-900: #064e3b;
+    --color-brand-950: #022c22;
+    --color-blue-500: #0d9488;
+    --color-blue-600: #0f766e;
+    --color-slate-50: #f4faf7;
+  }
+  :root.dark[data-theme="emerald-ledger"] {
+    --color-slate-900: #0d1b16;
+    --color-slate-950: #08130f;
+  }
+
+  /* Premade Theme 4: Royal Indigo */
+  :root[data-theme="royal-indigo"] {
+    --color-brand-50: #eef2ff;
+    --color-brand-100: #e0e7ff;
+    --color-brand-200: #c7d2fe;
+    --color-brand-300: #a5b4fc;
+    --color-brand-400: #818cf8;
+    --color-brand-500: #6366f1;
+    --color-brand-600: #4f46e5;
+    --color-brand-700: #4338ca;
+    --color-brand-800: #3730a3;
+    --color-brand-900: #312e81;
+    --color-brand-950: #1e1b4b;
+    --color-blue-500: #7c3aed;
+    --color-blue-600: #6d28d9;
+    --color-slate-50: #f6f6fc;
+  }
+  :root.dark[data-theme="royal-indigo"] {
+    --color-slate-900: #131324;
+    --color-slate-950: #0c0c18;
+  }
+
+  /* Premade Theme 5: Obsidian Amber */
+  :root[data-theme="obsidian-amber"] {
+    --color-brand-50: #fffbeb;
+    --color-brand-100: #fef3c7;
+    --color-brand-200: #fde68a;
+    --color-brand-300: #fcd34d;
+    --color-brand-400: #fbbf24;
+    --color-brand-500: #d97706;
+    --color-brand-600: #b45309;
+    --color-brand-700: #92400e;
+    --color-brand-800: #78350f;
+    --color-brand-900: #451a03;
+    --color-brand-950: #291204;
+    --color-blue-500: #d97706;
+    --color-blue-600: #b45309;
+    --color-slate-50: #faf8f5;
+  }
+  :root.dark[data-theme="obsidian-amber"] {
+    --color-slate-900: #1c1917;
+    --color-slate-950: #12100e;
+  }
 }
 
 body {

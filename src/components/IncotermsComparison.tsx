@@ -9,7 +9,7 @@ import { latestValidQuote } from '../utils/quoteHistory';
 
 export const IncotermsComparison: React.FC = () => {
   const { t } = useTranslation();
-  const { activeScenario, results, isAnalysisFresh, settings, updateActiveScenario } = useScenario();
+  const { activeScenario, results, isAnalysisFresh, settings, updateActiveScenario, demandMultiplier } = useScenario();
   const [cifSupplierQuote, setCifSupplierQuote] = useState<number>(0);
   const [ddpSupplierQuote, setDdpSupplierQuote] = useState<number>(0);
   const [quoteTerm, setQuoteTerm] = useState<'FOB' | 'CIF' | 'DDP'>('CIF');
@@ -37,11 +37,12 @@ export const IncotermsComparison: React.FC = () => {
   const bestRes = bestProfile ? results[bestProfile.id] : null;
   const scenarioProduct = activeScenario.product;
   const fobLandedUnitCost = bestRes?.effectiveLandedCost || 0;
-  const annualDemand = activeScenario.product.annualDemand;
+  const fobPreDutyUnitCost = bestRes?.effectiveUnitCostAtQ ?? scenarioProduct.unitCost;
+  const annualDemand = Math.round(activeScenario.product.annualDemand * demandMultiplier);
 
-  // Initialize defaults if unset
+  // Initialize defaults if unset (CIF excludes import duty; DDP includes duty)
   const freightPerUnit = annualDemand > 0 ? (bestRes?.shippingCost || 0) / annualDemand : 0;
-  const effectiveCif = cifSupplierQuote > 0 ? cifSupplierQuote : latestQuote('CIF')?.unitPrice ?? Math.round((fobLandedUnitCost + freightPerUnit) * 1.08 * 100) / 100;
+  const effectiveCif = cifSupplierQuote > 0 ? cifSupplierQuote : latestQuote('CIF')?.unitPrice ?? Math.round((fobPreDutyUnitCost + freightPerUnit) * 1.08 * 100) / 100;
   const effectiveDdp = ddpSupplierQuote > 0 ? ddpSupplierQuote : latestQuote('DDP')?.unitPrice ?? Math.round((fobLandedUnitCost + freightPerUnit) * 1.15 * 100) / 100;
 
   const cifAnnualTotal = quoteAnnualCost(effectiveCif, latestQuote('CIF')?.includesDuty ?? false);

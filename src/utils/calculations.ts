@@ -134,7 +134,7 @@ export function calculateStockoutMetrics(
   const ltdVariance =
     leadTimeDays * Math.pow(dailyDemandStdDev, 2) +
     Math.pow(dailyDemand, 2) * Math.pow(leadTimeVarianceDays, 2);
-  const ltdStdDev = Math.sqrt(Math.max(1, ltdVariance));
+  const ltdStdDev = Math.sqrt(Math.max(0, ltdVariance));
 
   // Z-score for 95% service level = 1.645
   const recommendedSafetyStock = Math.round(1.645 * ltdStdDev);

@@ -2,8 +2,6 @@ import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Ship,
-  Moon,
-  Sun,
   Download,
   Upload,
   Trash,
@@ -14,6 +12,8 @@ import {
   X,
   Share2
 } from 'lucide-react';
+import { ThemeMenu } from './components/ThemeMenu';
+import { DEFAULT_THEME_ID, isValidThemeId, type ThemeId } from './utils/themes';
 import { ScenarioProvider } from './context/ScenarioContext';
 import { useScenario } from './context/useScenario';
 import { parseCsvToScenario } from './utils/csvImporter';
@@ -58,6 +58,14 @@ const Dashboard = () => {
     return false;
   });
 
+  const [colorTheme, setColorTheme] = useState<ThemeId>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('shipcost-color-theme');
+      if (isValidThemeId(saved)) return saved;
+    }
+    return DEFAULT_THEME_ID;
+  });
+
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [importNotification, setImportNotification] = useState<{
@@ -86,7 +94,10 @@ const Dashboard = () => {
     }
   }, [isDark]);
 
-  const toggleTheme = () => setIsDark(prev => !prev);
+  useEffect(() => {
+    document.documentElement.dataset.theme = colorTheme;
+    localStorage.setItem('shipcost-color-theme', colorTheme);
+  }, [colorTheme]);
 
   const handleCreateScenario = () => {
     const name = prompt(t('header.promptCloneName'));
@@ -230,13 +241,12 @@ const Dashboard = () => {
                   <SettingsIcon size={18} />
                 </button>
 
-                <button
-                  onClick={toggleTheme}
-                  className="p-1.5 text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                  title={t('header.toggleTheme')}
-                >
-                  {isDark ? <Sun size={18} /> : <Moon size={18} />}
-                </button>
+                <ThemeMenu
+                  isDark={isDark}
+                  onSelectMode={setIsDark}
+                  colorTheme={colorTheme}
+                  onSelectColorTheme={setColorTheme}
+                />
               </div>
             </div>
           </div>

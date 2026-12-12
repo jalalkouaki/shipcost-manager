@@ -30,6 +30,10 @@
 - **Discount Step Curves**: Configure quantity break brackets (e.g. 1,000+ units -> 45.00, 5,000+ units -> 38.00).
 - **EOQ Evaluation**: Evaluates whether volume discounts lower total annual landed expenditure despite higher inventory holding costs.
 
+### 3. Demand Sensitivity Simulator
+- **Demand Shock Slider**: Adjust annual demand from `-50%` to `+50%` in `5%` increments to stress-test optimal order quantities, freight profile rankings, and annual landed costs.
+- **Quick Reset**: One-click reset back to `100%` baseline demand.
+
 ### 4. Transit Lead Time & Stockout Simulator
 - **Route and port risk**: Combines lane lead time, port delay mean/variance, and a disruption buffer; reports assumption-based P50/P90 transit planning ranges and feeds delays into reorder risk and simulation.
 - **Reorder Point (ROP) & Safety Stock**: Calculates recommended safety stock buffers based on lead-time and demand variance.
@@ -65,8 +69,8 @@ Export logistics models and analytical results in multiple standardized formats:
 - **PDF**: Opens the browser print dialog for saving the current report as a PDF.
 
 ### 11. Styling & Theme
-- **Color Palette**: Muted marine teal (`#396b6d`) with blue-gray and restrained status colors for a quieter, professional interface.
-- **Light & Dark Mode**: Theme choice is stored in localStorage. The initial theme follows the system preference when no saved choice exists.
+- **Premade Color Themes**: Choose from 5 built-in color palettes (**Marine** `#396b6d` default, **Navy**, **Emerald**, **Indigo**, and **Amber**) via a draggable, resizable theme picker modal. Theme choice is persisted in `localStorage`.
+- **Light & Dark Mode**: Theme mode is stored in `localStorage`. The initial mode follows the system preference when no saved choice exists.
 - **Typography**: Uses **Plus Jakarta Sans** for headings, **Inter** for UI text, and **JetBrains Mono** for numbers (`tabular-nums`).
 - **Interactive Visualizations**: Recharts-powered stacked cost comparison charts and convexity total cost curves with optimal-point indicators.
 
@@ -87,7 +91,24 @@ Export logistics models and analytical results in multiple standardized formats:
 ### 13. Local service controls
 - **Python desktop launcher**: Starts the web app (`127.0.0.1:5173`) and Node manager (`127.0.0.1:9000`) separately or together, shows port status, streams logs, and opens available pages.
 - **Tracked process shutdown**: Stops only process trees started by the launcher. It leaves unrelated programs on the same ports alone.
-- **Local service manager**: A loopback-only dashboard to start or stop the web app and set its browser title. Readiness requires the Vite development marker and a ShipCost-specific page marker; a different service on the app port is reported as a conflict.
+- **Local service manager**: A loopback-only dashboard to start or stop the web app, set its browser title, configure default currency and language (`/__app-config`), and manage passcode protection. Readiness requires the Vite development marker and a ShipCost-specific page marker; a different service on the app port is reported as a conflict.
+
+### 14. Multi-Scenario Management, Comparison & Permalinks
+- **Scenario Switching & Persistence**: Create (clone), rename, switch between, and delete scenarios, persisted in `localStorage`.
+- **Side-by-Side Scenario Comparison**: When 2 or more scenarios exist, compares each scenario's best freight profile, optimal order quantity, and minimum annual cost (reflecting any active demand sensitivity multiplier).
+- **Shareable URL Permalinks**: Encodes the active scenario into a Base64 URL hash (`#scenario=...`) via the **Share** button and copies the link to the clipboard for direct loading.
+
+### 15. Assumption Sources & Audit Log
+- **Evidence Linking**: Attach references to specific scenario assumptions (e.g., unit cost, freight rate, duty rate, lead time) with a title, validated `http`/`https` URL, notes, and timestamp.
+- **Scenario Audit Log**: Records bounded activity entries for source, quote, and scenario changes.
+
+### 16. Internationalization (i18n) & RTL Support
+- **7 Built-in Languages**: Powered by `i18next` and `react-i18next`, supporting **English (`en`)**, **Arabic (`ar`)**, **French (`fr`)**, **Spanish (`es`)**, **Mandarin Chinese (`zh-CN`)**, **German (`de`)**, and **Brazilian Portuguese (`pt-BR`)**.
+- **Automatic RTL Layout**: Switching to Arabic automatically sets `dir="rtl"` and `lang="ar"` on the document root. Language preferences persist in `localStorage` and can inherit defaults from the Server Manager.
+
+### 17. Web App Passcode Gate
+- **Local Access Lock**: Optional passcode gate (`/__passcode/status`, `/__passcode/verify`) backed by an AES-256-GCM encrypted local passcode store (`passcodeStore.cjs`) in the Vite dev/preview middleware.
+- **Employer Passcode**: Separate employer passcode in the Server Manager to protect critical settings (port, title, default currency/language, web app lock toggle, and stopping the server).
 
 ---
 
@@ -99,6 +120,7 @@ Export logistics models and analytical results in multiple standardized formats:
 | **Styling** | Tailwind CSS v4, Plus Jakarta Sans, Inter, JetBrains Mono |
 | **Data Visualizations** | Recharts (Responsive SVG Charts) |
 | **Icons** | Lucide React |
+| **Internationalization** | `i18next`, `react-i18next` (7 languages, automatic RTL) |
 | **Spreadsheet Engine** | SheetJS (`xlsx`) |
 | **Data Import Engine** | RFC 4180 CSV parser & validator (`src/utils/csvImporter.ts`) |
 | **Currency & Format Engine** | Multi-currency formatter (`src/utils/format.ts`) |
@@ -195,7 +217,8 @@ shipcost-manager/
 ├── launcher.py                      # Desktop launcher entrypoint
 ├── server-manager/                  # Express server management dashboard (port 9000)
 │   ├── server.js
-│   ├── readiness.cjs                 # Vite and ShipCost app readiness check
+│   ├── passcodeStore.cjs            # AES-256-GCM encrypted passcode storage
+│   ├── readiness.cjs                # Vite and ShipCost app readiness check
 │   └── config.json
 ├── src/
 │   ├── App.tsx                      # Main dashboard layout & scenario toolbar
@@ -206,6 +229,7 @@ shipcost-manager/
 │   │   ├── IncotermsComparison.tsx  # FOB vs. CIF vs. DDP strategic decision matrix
 │   │   ├── InventoryImpact.tsx      # Cycle stock & working capital metrics
 │   │   ├── LeadTimeStockoutSimulator.tsx # Monte Carlo lead time simulator & ROP
+│   │   ├── PasscodeGate.tsx         # Optional local passcode lock screen
 │   │   ├── ProductForm.tsx          # SKU pricing, tariffs, and tiered price breaks
 │   │   ├── ResultsPanel.tsx         # Optimization cards & recommended badges
 │   │   ├── ScenarioComparison.tsx   # Compare saved scenarios at best freight profile
@@ -213,13 +237,15 @@ shipcost-manager/
 │   │   ├── TechnicalLogisticsPanel.tsx # Route costs, tariff rules, and shipment events
 │   │   ├── RunAnalysisButton.tsx    # Optimization trigger with validation
 │   │   ├── SensitivitySlider.tsx    # Demand sensitivity shock simulator
-│   │   ├── SettingsPanel.tsx        # Currency & default holding cost config
+│   │   ├── SettingsPanel.tsx        # Language, currency & default holding cost config
 │   │   ├── ShippingProfilesForm.tsx # LCL and FCL freight profile cards
+│   │   ├── ThemeMenu.tsx            # Light/dark mode & draggable color theme picker
 │   │   └── charts/
 │   │       ├── CostComparisonChart.tsx # Stacked bar chart (Freight vs. Holding)
 │   │       └── CostCurveChart.tsx     # Convex total cost curve chart
 │   ├── context/
 │   │   └── ScenarioContext.tsx      # React Context state engine with URL hash sync
+│   ├── i18n/                        # i18next setup & locale files (en, ar, fr, es, zh-CN, de, pt-BR)
 │   ├── types/
 │   │   └── index.ts                 # Full TypeScript definitions for all features
 │   ├── utils/
@@ -227,13 +253,15 @@ shipcost-manager/
 │   │   ├── calculations.ts          # Non-linear EOQ, price breaks, carbon, and ROP solver
 │   │   ├── scenarioValidation.ts    # Scenario schema migration and input validation
 │   │   ├── scenarioRecords.ts       # Bounded scenario activity records
+│   │   ├── scenarioStorage.ts       # localStorage & URL hash scenario loader
 │   │   ├── quoteHistory.ts          # Current quote selection and expiry rules
 │   │   ├── technicalLogistics.ts    # Tariff, event, W/M, and FCL packing rules
 │   │   ├── stockoutSimulation.ts    # Reproducible lead-time demand simulation
 │   │   ├── csvImporter.ts           # RFC 4180 CSV parser, validator, and scenario importer
 │   │   ├── exportReport.ts          # Multi-format export engine (XLSX, MD, JSON, CSV)
 │   │   ├── format.ts                # Multi-currency and compact number formatter
-│   │   └── permalink.ts             # Base64 URL hash serializer & deserializer
+│   │   ├── permalink.ts             # Base64 URL hash serializer & deserializer
+│   │   └── themes.ts                # Premade color theme definitions
 │   └── index.css                    # Tailwind CSS v4 theme, fonts, and dark mode
 └── package.json
 ```

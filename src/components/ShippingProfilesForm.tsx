@@ -158,7 +158,7 @@ export const ShippingProfilesForm: React.FC = () => {
                       step="1"
                       value={(profile as FCLProfile).capacity === 0 ? '' : (profile as FCLProfile).capacity}
                       onChange={(e) => updateProfile(profile.id, { capacity: Math.max(0, parseInt(e.target.value) || 0) })}
-                      placeholder="e.g. 5,000"
+                      placeholder="0"
                       className={inputClass}
                     />
                   </div>
@@ -166,15 +166,15 @@ export const ShippingProfilesForm: React.FC = () => {
               )}
               <div>
                 <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">{t('shipping.distanceKm')}</label>
-                <input type="number" min="1" step="100" value={profile.distanceKm ?? 11000} onChange={e => updateProfile(profile.id, { distanceKm: Math.max(1, parseFloat(e.target.value) || 1) })} className={inputClass} />
+                <input type="number" min="1" step="100" value={profile.distanceKm ?? ''} placeholder="0" onChange={e => updateProfile(profile.id, { distanceKm: e.target.value === '' ? undefined : Math.max(1, parseFloat(e.target.value) || 1) })} className={inputClass} />
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">{t('shipping.leadTimeDays')}</label>
-                <input type="number" min="1" step="1" value={profile.leadTimeDays ?? (profile.type === 'fcl' ? 35 : 42)} onChange={e => updateProfile(profile.id, { leadTimeDays: Math.max(1, parseFloat(e.target.value) || 1) })} className={inputClass} />
+                <input type="number" min="1" step="1" value={profile.leadTimeDays ?? ''} placeholder="0" onChange={e => updateProfile(profile.id, { leadTimeDays: e.target.value === '' ? undefined : Math.max(1, parseFloat(e.target.value) || 1) })} className={inputClass} />
               </div>
               <div>
                 <label className="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1 uppercase tracking-wider">{t('shipping.leadTimeSdDays')}</label>
-                <input type="number" min="0" step="1" value={profile.leadTimeVarianceDays ?? (profile.type === 'fcl' ? 6 : 8)} onChange={e => updateProfile(profile.id, { leadTimeVarianceDays: Math.max(0, parseFloat(e.target.value) || 0) })} className={inputClass} />
+                <input type="number" min="0" step="1" value={profile.leadTimeVarianceDays ?? ''} placeholder="0" onChange={e => updateProfile(profile.id, { leadTimeVarianceDays: e.target.value === '' ? undefined : Math.max(0, parseFloat(e.target.value) || 0) })} className={inputClass} />
               </div>
             </div>
           </div>
