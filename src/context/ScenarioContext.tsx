@@ -1,11 +1,63 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import i18n from '../i18n';
-import type { Scenario, ProductBase, ShippingProfile, OptimizationResult, AppSettings } from '../types';
+import type {
+  Scenario,
+  ProductBase,
+  ShippingProfile,
+  OptimizationResult,
+  AppSettings,
+  TransportMode,
+  WaterModeInputs,
+  AirModeInputs,
+  LandModeInputs,
+} from '../types';
 import { findOptimalQ } from '../utils/calculations';
 import { generateScenarioPermalink } from '../utils/permalink';
 import { loadInitialScenarios } from '../utils/scenarioStorage';
 import { migrateScenario } from '../utils/scenarioValidation';
+import {
+  getDefaultWaterInputs,
+  getDefaultAirInputs,
+  getDefaultLandInputs,
+} from '../utils/modeCalculations';
 import { ScenarioContext } from './useScenario';
+
+const TRANSPORT_MODE_KEY = 'shipcost-transport-mode';
+const MODE_INPUTS_KEY = 'shipcost-mode-inputs';
+
+function loadSavedMode(): TransportMode {
+  try {
+    const saved = localStorage.getItem(TRANSPORT_MODE_KEY);
+    if (saved === 'land' || saved === 'water' || saved === 'air') return saved;
+  } catch {
+    // ignore storage errors
+  }
+  return 'water';
+}
+
+function loadSavedModeInputs(fallbackScenario?: Scenario): {
+  water: WaterModeInputs;
+  air: AirModeInputs;
+  land: LandModeInputs;
+} {
+  const defaults = {
+    water: getDefaultWaterInputs(fallbackScenario),
+    air: getDefaultAirInputs(fallbackScenario),
+    land: getDefaultLandInputs(fallbackScenario),
+  };
+  try {
+    const raw = localStorage.getItem(MODE_INPUTS_KEY);
+    if (!raw) return defaults;
+    const parsed = JSON.parse(raw);
+    return {
+      water: { ...defaults.water, ...(parsed?.water || {}) },
+      air: { ...defaults.air, ...(parsed?.air || {}) },
+      land: { ...defaults.land, ...(parsed?.land || {}) },
+    };
+  } catch {
+    return defaults;
+  }
+}
 
 const defaultSettings: AppSettings = {
   currency: 'MAD',
@@ -61,6 +113,43 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [activeScenarioId, setActiveScenarioId] = useState<string>(scenarios[0]?.id || 'default');
   const [demandMultiplier, setDemandMultiplier] = useState<number>(1);
   const [isAnalysisFresh, setIsAnalysisFresh] = useState<boolean>(false);
+  const [transportMode, setTransportModeState] = useState<TransportMode>(() => loadSavedMode());
+  const [modeInputs, setModeInputs] = useState(() => loadSavedModeInputs(scenarios[0]));
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TRANSPORT_MODE_KEY, transportMode);
+    } catch {
+      // ignore
+    }
+  }, [transportMode]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(MODE_INPUTS_KEY, JSON.stringify(modeInputs));
+    } catch {
+      // ignore
+    }
+  }, [modeInputs]);
+
+  const setTransportMode = useCallback((mode: TransportMode) => {
+    setTransportModeState(mode);
+    setScenarios(prev =>
+      prev.map(s => (s.id === activeScenarioId ? { ...s, transportMode: mode } : s))
+    );
+  }, [activeScenarioId]);
+
+  const updateWaterInputs = useCallback((patch: Partial<WaterModeInputs>) => {
+    setModeInputs(prev => ({ ...prev, water: { ...prev.water, ...patch } }));
+  }, []);
+
+  const updateAirInputs = useCallback((patch: Partial<AirModeInputs>) => {
+    setModeInputs(prev => ({ ...prev, air: { ...prev.air, ...patch } }));
+  }, []);
+
+  const updateLandInputs = useCallback((patch: Partial<LandModeInputs>) => {
+    setModeInputs(prev => ({ ...prev, land: { ...prev.land, ...patch } }));
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -205,6 +294,9 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     };
     setScenarios(prev => [...prev, imported]);
     setActiveScenarioId(imported.id);
+    if (imported.transportMode === 'land' || imported.transportMode === 'water' || imported.transportMode === 'air') {
+      setTransportModeState(imported.transportMode);
+    }
     setIsAnalysisFresh(true);
   }, []);
 
@@ -217,6 +309,14 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
         results,
         demandMultiplier,
         setDemandMultiplier,
+        transportMode,
+        setTransportMode,
+        waterInputs: modeInputs.water,
+        updateWaterInputs,
+        airInputs: modeInputs.air,
+        updateAirInputs,
+        landInputs: modeInputs.land,
+        updateLandInputs,
         settings,
         updateSettings,
         isAnalysisFresh,

@@ -1,5 +1,13 @@
 import { createContext, useContext } from 'react';
-import type { Scenario, OptimizationResult, AppSettings } from '../types';
+import type {
+  Scenario,
+  OptimizationResult,
+  AppSettings,
+  TransportMode,
+  WaterModeInputs,
+  AirModeInputs,
+  LandModeInputs,
+} from '../types';
 
 export interface ScenarioContextType {
   scenarios: Scenario[];
@@ -8,6 +16,15 @@ export interface ScenarioContextType {
   results: Record<string, OptimizationResult>;
   demandMultiplier: number;
   setDemandMultiplier: (val: number) => void;
+
+  transportMode: TransportMode;
+  setTransportMode: (mode: TransportMode) => void;
+  waterInputs: WaterModeInputs;
+  updateWaterInputs: (patch: Partial<WaterModeInputs>) => void;
+  airInputs: AirModeInputs;
+  updateAirInputs: (patch: Partial<AirModeInputs>) => void;
+  landInputs: LandModeInputs;
+  updateLandInputs: (patch: Partial<LandModeInputs>) => void;
 
   settings: AppSettings;
   updateSettings: (newSettings: Partial<AppSettings>) => void;

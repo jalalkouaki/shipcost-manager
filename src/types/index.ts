@@ -66,10 +66,13 @@ export interface FCLProfile extends ShippingProfileBase {
 
 export type ShippingProfile = LCLProfile | FCLProfile;
 
+export type TransportMode = 'land' | 'water' | 'air';
+
 export interface Scenario {
   schemaVersion?: number;
   id: string;
   name: string;
+  transportMode?: TransportMode;
   product: ProductBase;
   profiles: ShippingProfile[];
   sources?: AssumptionSource[];
@@ -209,4 +212,85 @@ export interface AppSettings {
   currency: string;
   defaultHoldingRate: number;
   language?: string;
+}
+
+export interface WaterModeInputs {
+  freeDays: number;
+  dailyDemurrageRate: number;
+  arrivalDate: string;
+  gateOutDate: string;
+  lclRatePerWm: number;
+  lclFixedFee: number;
+  fclContainerCost: number;
+  containerType: '20ft' | '40ft' | '40ft_hc';
+  shipmentUnits: number;
+  portPairId: string;
+  customTransitDays: number;
+  blankSailingProbPct: number;
+  congestionBufferDays: number;
+  bafCharge: number;
+  cafPct: number;
+  peakSeasonSurcharge: number;
+  cfsCutoffHoursRemaining: number;
+}
+
+export interface AirModeInputs {
+  cartonLengthCm: number;
+  cartonWidthCm: number;
+  cartonHeightCm: number;
+  unitsPerCarton: number;
+  isExpress: boolean;
+  shipmentUnits: number;
+  airRatePerKg: number;
+  seaBenchmarkPerWm: number;
+  uldType: 'LD3' | 'PMC' | 'PAG';
+  cargoReadyHoursFromNow: number;
+  cutoffHoursFromNow: number;
+  handlingBufferHours: number;
+  transitHours: number;
+  customsHours: number;
+  securityScreened: boolean;
+  iataDgRequired: boolean;
+  iataDgCertified: boolean;
+  lithiumBatteryType: 'none' | 'pi965_bulk' | 'pi966_packed' | 'pi967_contained';
+  perishableRequired: boolean;
+  coldChainValidated: boolean;
+  serviceType: 'belly' | 'freighter';
+  flightsPerWeek: number;
+  hubConnections: number;
+  connectionMissProbPct: number;
+  fuelSurchargePerKg: number;
+  securitySurchargePerKg: number;
+  awbFlatFee: number;
+}
+
+export interface LandModeInputs {
+  truckConfig: '2axle_18t' | '3axle_26t' | '5axle_40t' | '6axle_44t';
+  palletType: 'eur' | 'iso';
+  palletCount: number;
+  stackable: boolean;
+  shipmentUnits: number;
+  routeDistanceKm: number;
+  avgSpeedKmh: number;
+  numStops: number;
+  dwellPerStopHours: number;
+  borderCrossings: number;
+  borderDwellHours: number;
+  eldDailyDrivingLimitHours: number;
+  directLinehaulCost: number;
+  crossDockLinehaulCost: number;
+  crossDockHubFee: number;
+  palletUnitValue: number;
+  palletLossPct: number;
+  adrRequired: boolean;
+  adrCertified: boolean;
+  cabotageViolation: boolean;
+  tempControlledRequired: boolean;
+  atpValidated: boolean;
+  roadRatePerKm: number;
+  railRatePerKm: number;
+  intermodalRatePerKm: number;
+  railTerminalDwellHours: number;
+  intermodalTerminalDwellHours: number;
+  emptyRunningPct: number;
 }

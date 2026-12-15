@@ -9,7 +9,7 @@ const inputClass = 'w-full rounded-lg border border-slate-200 dark:border-slate-
 
 export const TechnicalLogisticsPanel: React.FC = () => {
   const { t } = useTranslation();
-  const { activeScenario, updateActiveScenario } = useScenario();
+  const { activeScenario, updateActiveScenario, transportMode } = useScenario();
   const [profileId, setProfileId] = useState('');
   const [chargeName, setChargeName] = useState('');
   const [chargeAmount, setChargeAmount] = useState('');
@@ -77,6 +77,7 @@ export const TechnicalLogisticsPanel: React.FC = () => {
       <p className="text-xs text-slate-500 mt-2">{t('technical.subtitle')}</p>
       {formFeedback && <p role="status" className="mt-2 text-xs text-amber-700 dark:text-amber-300">{formFeedback}</p>}
 
+      {transportMode === 'water' && (
       <section className="mt-4 border-t pt-4 dark:border-slate-800">
         <h3 className="text-xs font-bold uppercase tracking-wide">{t('technical.sectionDelayTitle')}</h3>
         {activeScenario.profiles.map(item => <div key={item.id} className="mt-3 rounded-xl border border-slate-200 dark:border-slate-800 p-3">
@@ -108,6 +109,7 @@ export const TechnicalLogisticsPanel: React.FC = () => {
         </div>)}
         <p className="text-[10px] text-slate-500 mt-2">{t('technical.fclLclNote')}</p>
       </section>
+      )}
 
       <section className="mt-4 border-t pt-4 dark:border-slate-800">
         <h3 className="text-xs font-bold uppercase tracking-wide">{t('technical.sectionTariffTitle')}</h3>

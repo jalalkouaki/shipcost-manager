@@ -12,7 +12,7 @@
 - Portfolio: [jalalkouaki.co](https://jalalkouaki.co)
 - GitHub: [shipcost-manager](https://github.com/jalalkouaki/shipcost-manager)
 
-**ShipCost Optimizer** is a local-first logistics cost planning tool for importers and freight planners. It compares LCL and FCL rate profiles by order quantity, including purchase spend, modeled import duty, freight, and inventory holding cost.
+**ShipCost Optimizer** is a local-first logistics cost planning tool for importers and freight planners. It supports **Water** (LCL/FCL ocean EOQ optimization), **Air** (chargeable weight, ULD & IATA compliance), and **Land** (road/rail/intermodal, LDM/axle-load & ELD routing) modes, comparing landed costs, lead times, and risks.
 
 ---
 
@@ -60,12 +60,12 @@
 
 ### 10. Multi-Format Export Center
 Export logistics models and analytical results in multiple standardized formats:
-- **Excel Workbook (`.xlsx`)**: Multi-sheet financial model (Executive Summary, SKU Assumptions, Multi-SKU Breakdown, and EOQ Curve Tables) generated via SheetJS.
-- **Scenario CSV (`.csv`)**: Re-importable scenario configuration with profiles, SKU records, price tiers, assumption sources, quote history, tariff rules, shipment events, technical profile settings, audit entries, and results.
+- **Excel Workbook (`.xlsx`)**: Multi-sheet financial model generated via SheetJS with mode-specific summary sheets (`Logistics Summary` for Water, `Air Mode Summary` for Air, `Land Mode Summary` for Land), `Scenario Parameters`, `Cost Curves Analysis`, and a cross-mode **`Mode Comparison`** sheet.
+- **Scenario CSV (`.csv`)**: Re-importable scenario configuration with `Transport Mode` and per-profile `Mode` round-trip tagging, SKU records, price tiers, assumption sources, quote history, tariff rules, shipment events, technical profile settings, audit entries, and results.
 - **Spreadsheet safety and schema checks**: Formula-leading CSV text is escaped for spreadsheet applications. Future or malformed scenario schema versions are preserved and rejected instead of being silently downgraded.
-- **Braille Accessibility Report (`.brf` & `.txt`)**: Tactile output featuring standard Unified English Braille (UEB Grade 1) Unicode patterns alongside embossable ASCII Braille (`.brf`) for screen readers and hardware embossers.
-- **Markdown Briefing (`.md`)**: Structured briefing with comparative Markdown tables for Notion, Obsidian, and GitHub documentation.
-- **JSON Dataset (`.json`)**: Machine-readable scenario export. No ERP connector or pipeline integration is included.
+- **Braille Accessibility Report (`.brf` & `.txt`)**: Exports in **9 language-specific Braille standards** (UEB Grade 1 for English, Unified Arabic Braille for Arabic, Tifinagh Amazigh Braille for Standard Moroccan Tamazight, Bharati Braille for Hindi, CBFU for French, ONCE for Spanish, Deutsche Brailleschrift for German, Grafia Braille Portuguesa for Brazilian Portuguese, and Mainland Chinese Braille for Simplified Chinese) with localized headings, mode-aware summaries, and embossable `.brf` ASCII Braille.
+- **Markdown Briefing (`.md`)**: Mode-aware executive briefing with comparative Markdown tables (including `Mode Comparison` across Water, Air, and Land) for Notion, Obsidian, and GitHub documentation.
+- **JSON Dataset (`.json`)**: Machine-readable export including `transportMode`, `activeModeAnalysis`, and `modeComparison`. No ERP connector or pipeline integration is included.
 - **PDF**: Opens the browser print dialog for saving the current report as a PDF.
 
 ### 11. Styling & Theme
@@ -103,12 +103,27 @@ Export logistics models and analytical results in multiple standardized formats:
 - **Scenario Audit Log**: Records bounded activity entries for source, quote, and scenario changes.
 
 ### 16. Internationalization (i18n) & RTL Support
-- **7 Built-in Languages**: Powered by `i18next` and `react-i18next`, supporting **English (`en`)**, **Arabic (`ar`)**, **French (`fr`)**, **Spanish (`es`)**, **Mandarin Chinese (`zh-CN`)**, **German (`de`)**, and **Brazilian Portuguese (`pt-BR`)**.
+- **9 Built-in Languages**: Powered by `i18next` and `react-i18next`, supporting:
+  - **English (`en`)**
+  - **Arabic (`ar`)**
+  - **Standard Moroccan Tamazight / Amazigh (`zgh`)**
+  - **Hindi (`hi`)**
+  - **French (`fr`)**
+  - **Spanish (`es`)**
+  - **Simplified Chinese (`zh-CN`)**
+  - **German (`de`)**
+  - **Brazilian Portuguese (`pt-BR`)**
 - **Automatic RTL Layout**: Switching to Arabic automatically sets `dir="rtl"` and `lang="ar"` on the document root. Language preferences persist in `localStorage` and can inherit defaults from the Server Manager.
 
 ### 17. Web App Passcode Gate
 - **Local Access Lock**: Optional passcode gate (`/__passcode/status`, `/__passcode/verify`) backed by an AES-256-GCM encrypted local passcode store (`passcodeStore.cjs`) in the Vite dev/preview middleware.
 - **Employer Passcode**: Separate employer passcode in the Server Manager to protect critical settings (port, title, default currency/language, web app lock toggle, and stopping the server).
+
+### 18. Multi-Mode Transport Planning (Land, Water, Air)
+- **Header Mode Switcher**: Dropdown next to **ShipCost Optimizer** (`Land`, `Water`, `Air`) persisted in `localStorage` and included in scenario exports. Switching modes swaps both the left-column freight controls and the right-column results without mixing outputs.
+- **Water (Sea / LCL & FCL)**: Inherits the existing LCL/FCL EOQ engine and adds a Demurrage & Detention clock (with shipment event sync), W/M revenue-ton LCL vs. FCL break-even, container utilization & SOLAS VGM (`30,480 kg`) check, port-pair disruption buffer feeding the lead-time simulator, BAF/CAF/PSS surcharge stacking & CFS cut-off planner, and Assumptions & Limits.
+- **Air (Belly / Freighter)**: Chargeable weight (`÷ 6000` standard / `÷ 5000` express) with volumetric penalty & low-density alert, ULD/pallet build feasibility (`LD3`, `PMC`, `PAG`) & cutoff-to-delivery schedule, SPX/IATA DGR/Lithium/Cold-chain compliance gate (hard-blocking on violations), AWB & flight-frequency/connection risk, FSC/SSC/AWB surcharge stacking & all-in per-kg landed cost, and Assumptions & Limits.
+- **Land (Road / Rail / Intermodal)**: Pallet/LDM/axle-load validator, multi-stop route feasibility with ELD driving-hour limits & border-crossing dwell, cross-dock vs. direct comparison with pallet-exchange accounting, ADR/Cabotage/ATP compliance gate (hard-blocking on violations), Rail vs. Road vs. Intermodal cost & CO₂e comparison with terminal dwell and empty-running load factor, and Assumptions & Limits.
 
 ---
 
@@ -120,11 +135,11 @@ Export logistics models and analytical results in multiple standardized formats:
 | **Styling** | Tailwind CSS v4, Plus Jakarta Sans, Inter, JetBrains Mono |
 | **Data Visualizations** | Recharts (Responsive SVG Charts) |
 | **Icons** | Lucide React |
-| **Internationalization** | `i18next`, `react-i18next` (7 languages, automatic RTL) |
+| **Internationalization** | `i18next`, `react-i18next` (9 languages, automatic RTL) |
 | **Spreadsheet Engine** | SheetJS (`xlsx`) |
 | **Data Import Engine** | RFC 4180 CSV parser & validator (`src/utils/csvImporter.ts`) |
 | **Currency & Format Engine** | Multi-currency formatter (`src/utils/format.ts`) |
-| **Accessibility Engine** | Unified English Braille (UEB Grade 1) & ASCII Braille (`.brf`) |
+| **Accessibility Engine** | 9-language Unicode Braille standards & ASCII Braille (`.brf`) |
 | **Simulation Engine** | Monte Carlo lead time simulator (Box-Muller Gaussian jitter) |
 | **Desktop Launcher** | Python 3 (Tkinter, subprocess, sockets, signal) |
 | **Backend / API Manager** | Node.js, Express.js |
@@ -240,16 +255,25 @@ shipcost-manager/
 │   │   ├── SettingsPanel.tsx        # Language, currency & default holding cost config
 │   │   ├── ShippingProfilesForm.tsx # LCL and FCL freight profile cards
 │   │   ├── ThemeMenu.tsx            # Light/dark mode & draggable color theme picker
+│   │   ├── TransportModeDropdown.tsx # Header Land / Water / Air mode switcher
+│   │   ├── modes/                   # Mode-specific left controls & right result panels
+│   │   │   ├── WaterModeControls.tsx
+│   │   │   ├── WaterModePanel.tsx
+│   │   │   ├── AirModeControls.tsx
+│   │   │   ├── AirModePanel.tsx
+│   │   │   ├── LandModeControls.tsx
+│   │   │   └── LandModePanel.tsx
 │   │   └── charts/
 │   │       ├── CostComparisonChart.tsx # Stacked bar chart (Freight vs. Holding)
 │   │       └── CostCurveChart.tsx     # Convex total cost curve chart
 │   ├── context/
 │   │   └── ScenarioContext.tsx      # React Context state engine with URL hash sync
-│   ├── i18n/                        # i18next setup & locale files (en, ar, fr, es, zh-CN, de, pt-BR)
+│   ├── i18n/                        # i18next setup & 9 locale files (en, ar, zgh, hi, fr, es, zh-CN, de, pt-BR)
 │   ├── types/
 │   │   └── index.ts                 # Full TypeScript definitions for all features
 │   ├── utils/
-│   │   ├── braille.ts               # UEB Grade-1 & ASCII Braille (.brf) generator
+│   │   ├── braille.ts               # 9-language Unicode Braille & ASCII Braille (.brf) generator
+│   │   ├── modeCalculations.ts      # Water, Air, Land, and cross-mode comparison engine
 │   │   ├── calculations.ts          # Non-linear EOQ, price breaks, carbon, and ROP solver
 │   │   ├── scenarioValidation.ts    # Scenario schema migration and input validation
 │   │   ├── scenarioRecords.ts       # Bounded scenario activity records

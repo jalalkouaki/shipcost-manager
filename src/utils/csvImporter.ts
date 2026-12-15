@@ -1,4 +1,4 @@
-import type { Scenario, ProductBase, ShippingProfile, LCLProfile, FCLProfile } from '../types';
+import type { Scenario, ProductBase, ShippingProfile, LCLProfile, FCLProfile, TransportMode } from '../types';
 import { validateScenario } from './scenarioValidation.ts';
 
 export interface CsvImportResult {
@@ -135,6 +135,7 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
   };
 
   const profiles: ShippingProfile[] = [];
+  let transportMode: TransportMode | undefined;
   let sources: Scenario['sources'] = [];
   let quoteHistory: Scenario['quoteHistory'] = [];
   let auditLog: Scenario['auditLog'] = [];
@@ -189,6 +190,11 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
 
         if (k === 'scenarioname' || k === 'name') {
           scenarioName = valStr.trim() || scenarioName;
+        } else if (k === 'transportmode') {
+          const normalized = valStr.trim().toLowerCase();
+          if (normalized === 'land' || normalized === 'water' || normalized === 'air') {
+            transportMode = normalized;
+          }
         } else if (k === 'baseunitcost' || k === 'unitcost' || k === 'price') {
           product.unitCost = val;
         } else if (k === 'annualdemand' || k === 'demand' || k === 'units') {
@@ -226,7 +232,8 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
       const findCol = (keys: string[]) => headerRow.findIndex(h => keys.includes(h));
 
       const colName = findCol(['profilename', 'name', 'profile']);
-      const colType = findCol(['type', 'mode']);
+      const colType = findCol(['type']);
+      const colMode = findCol(['mode']);
       const colFixed = findCol(['fixedhandling', 'handlingfee', 'fixedcost']);
       const colVar = findCol(['variablecost', 'variableperunit']);
       const colContainer = findCol(['containercost', 'fclcost']);
@@ -239,6 +246,11 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
         const row = sectionRows.profiles[i];
         const pName = colName !== -1 && row[colName] ? row[colName] : `Profile ${i}`;
         const rawType = colType !== -1 && row[colType] ? row[colType].toLowerCase().trim() : '';
+        const rawMode = colMode !== -1 && row[colMode] ? row[colMode].toLowerCase().trim() : '';
+        const parsedMode: ShippingProfile['mode'] =
+          rawMode === 'sea' || rawMode === 'road' || rawMode === 'rail' || rawMode === 'air'
+            ? rawMode
+            : undefined;
         const isFcl = rawType.includes('fcl') || pName.toLowerCase().includes('fcl') || pName.toLowerCase().includes('container') || (colContainer !== -1 && parseNumber(row[colContainer]) > 0);
 
         if (isFcl) {
@@ -246,6 +258,7 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
             id: `prof_imp_${Date.now()}_${i}`,
             name: pName,
             type: 'fcl',
+            ...(parsedMode ? { mode: parsedMode } : {}),
             containerCost: colContainer !== -1 ? Math.max(1, parseNumber(row[colContainer], 2800)) : 2800,
             capacity: colCap !== -1 ? Math.max(1, parseNumber(row[colCap], 1200)) : 1200,
             containerType: pName.toLowerCase().includes('40') ? '40ft' : '20ft',
@@ -258,6 +271,7 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
             id: `prof_imp_${Date.now()}_${i}`,
             name: pName,
             type: 'lcl',
+            ...(parsedMode ? { mode: parsedMode } : {}),
             fixedHandling: colFixed !== -1 ? parseNumber(row[colFixed], 150) : 150,
             variablePerUnit: colVar !== -1 ? parseNumber(row[colVar], 3.5) : 3.5,
             distanceKm: colDist !== -1 ? parseNumber(row[colDist], 11000) : 11000,
@@ -480,6 +494,7 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
     id: `csv_imported_${Date.now()}`,
     schemaVersion: 2,
     name: scenarioName,
+    ...(transportMode ? { transportMode } : {}),
     product: { ...finalProduct, ...(technicalData.product || {}) },
     profiles: finalProfiles,
     sources: Array.isArray(sources) ? sources.filter(item => item && typeof item.id === 'string' && typeof item.title === 'string' && typeof item.url === 'string').slice(0, 500) : [],

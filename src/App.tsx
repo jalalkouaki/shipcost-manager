@@ -2,6 +2,8 @@ import { lazy, Suspense, useEffect, useState, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Ship,
+  Plane,
+  Truck,
   Download,
   Upload,
   Trash,
@@ -12,6 +14,13 @@ import {
   X,
   Share2
 } from 'lucide-react';
+import { TransportModeDropdown } from './components/TransportModeDropdown';
+import { WaterModePanel } from './components/modes/WaterModePanel';
+import { AirModePanel } from './components/modes/AirModePanel';
+import { LandModePanel } from './components/modes/LandModePanel';
+import { WaterModeControls } from './components/modes/WaterModeControls';
+import { AirModeControls } from './components/modes/AirModeControls';
+import { LandModeControls } from './components/modes/LandModeControls';
 import { ThemeMenu } from './components/ThemeMenu';
 import { DEFAULT_THEME_ID, isValidThemeId, type ThemeId } from './utils/themes';
 import { ScenarioProvider } from './context/ScenarioContext';
@@ -46,7 +55,9 @@ const Dashboard = () => {
     deleteScenario,
     isAnalysisFresh,
     importScenario,
-    shareActiveScenario
+    shareActiveScenario,
+    transportMode,
+    setTransportMode
   } = useScenario();
 
   const [isDark, setIsDark] = useState<boolean>(() => {
@@ -163,15 +174,22 @@ const Dashboard = () => {
           <div className="flex items-center justify-between h-16">
             <div className="flex items-center gap-3">
               <div className="bg-gradient-to-tr from-brand-600 to-blue-500 p-2 rounded-xl text-white shadow-md shadow-brand-500/20">
-                <Ship size={22} />
+                {transportMode === 'air' ? (
+                  <Plane size={22} />
+                ) : transportMode === 'land' ? (
+                  <Truck size={22} />
+                ) : (
+                  <Ship size={22} />
+                )}
               </div>
               <div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2.5">
                   <h1 className="text-lg font-extrabold text-slate-900 dark:text-white tracking-tight">
                     {(typeof document !== 'undefined' && document.title && !document.title.includes('%VITE_APP_TITLE%'))
                       ? document.title
                       : (import.meta.env.VITE_APP_TITLE || 'ShipCost Optimizer')}
                   </h1>
+                  <TransportModeDropdown mode={transportMode} onChange={setTransportMode} />
                 </div>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 -mt-0.5 hidden sm:block">
                   {t('header.subtitle')}
@@ -296,7 +314,14 @@ const Dashboard = () => {
           {/* Left Column Controls */}
           <div className="w-full xl:w-[460px] shrink-0 space-y-6 xl:sticky top-24 print:hidden">
             <ProductForm />
-            <ShippingProfilesForm />
+            {transportMode === 'water' && (
+              <>
+                <ShippingProfilesForm />
+                <WaterModeControls />
+              </>
+            )}
+            {transportMode === 'air' && <AirModeControls />}
+            {transportMode === 'land' && <LandModeControls />}
             <SensitivitySlider />
             <TechnicalLogisticsPanel />
             <ScenarioSourcesPanel />
@@ -304,11 +329,41 @@ const Dashboard = () => {
           </div>
 
           {/* Results Column */}
-          <div className="flex-1 w-full min-w-0 pb-16">
-            {isAnalysisFresh ? (
+          <div className="flex-1 w-full min-w-0 pb-16 space-y-6">
+            {transportMode === 'air' ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-4 print:hidden bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+                      {t('exportSection.title')}
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {t('exportSection.subtitle')}
+                    </p>
+                  </div>
+                  <ExportButtons />
+                </div>
+                <AirModePanel />
+              </>
+            ) : transportMode === 'land' ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-4 print:hidden bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                  <div>
+                    <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight">
+                      {t('exportSection.title')}
+                    </h2>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {t('exportSection.subtitle')}
+                    </p>
+                  </div>
+                  <ExportButtons />
+                </div>
+                <LandModePanel />
+              </>
+            ) : isAnalysisFresh ? (
               <>
                 {/* Export Options */}
-                <div className="flex flex-wrap items-center justify-between gap-4 mb-6 print:hidden bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-4 print:hidden bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
                   <div>
                     <h2 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight">
                       {t('exportSection.title')}
@@ -322,6 +377,7 @@ const Dashboard = () => {
 
                 {/* Primary Results */}
                 <ResultsPanel />
+                <WaterModePanel />
                 <ScenarioComparison />
 
                 {/* Charts */}

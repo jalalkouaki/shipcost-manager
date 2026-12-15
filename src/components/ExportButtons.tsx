@@ -17,8 +17,18 @@ import type { ExportContext } from '../utils/exportReport';
 type ExportAction = 'Excel' | 'Braille' | 'Markdown' | 'CSV' | 'JSON' | 'PDF';
 
 export const ExportButtons: React.FC = () => {
-  const { t } = useTranslation();
-  const { activeScenario, results, isAnalysisFresh, settings, demandMultiplier } = useScenario();
+  const { t, i18n } = useTranslation();
+  const {
+    activeScenario,
+    results,
+    isAnalysisFresh,
+    settings,
+    demandMultiplier,
+    transportMode,
+    waterInputs,
+    airInputs,
+    landInputs,
+  } = useScenario();
   const [isOpen, setIsOpen] = useState(false);
   const [loadingExport, setLoadingExport] = useState<ExportAction | null>(null);
   const [lastExported, setLastExported] = useState<string | null>(null);
@@ -34,13 +44,23 @@ export const ExportButtons: React.FC = () => {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  if (!activeScenario || !isAnalysisFresh || Object.keys(results).length === 0) return null;
+  if (!activeScenario) return null;
+  if (transportMode === 'water' && (!isAnalysisFresh || Object.keys(results).length === 0)) {
+    return null;
+  }
 
   const context: ExportContext = {
     activeScenario,
     results,
-    settings,
+    settings: {
+      ...settings,
+      language: settings.language || i18n.language || 'en',
+    },
     demandMultiplier,
+    transportMode,
+    waterInputs,
+    airInputs,
+    landInputs,
   };
 
   const handleAction = async (label: ExportAction) => {
