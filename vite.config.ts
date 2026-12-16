@@ -90,6 +90,20 @@ function attachPasscodeMiddleware(middlewares: ViteDevServer['middlewares'] | Pr
 
 // https://vite.dev/config/
 export default defineConfig({
+  build: {
+    rolldownOptions: {
+      output: {
+        manualChunks(id) {
+          if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) {
+            return 'react-vendor'
+          }
+          if (id.includes('node_modules/i18next') || id.includes('node_modules/react-i18next')) {
+            return 'i18n-vendor'
+          }
+        },
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),

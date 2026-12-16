@@ -63,7 +63,7 @@ export async function exportToExcel({
     const airRows = [
       { Metric: 'Compliance Gate', Value: airRes.compliance.isBlocked ? 'BLOCKED' : 'CLEARED', Detail: airRes.compliance.violations.join('; ') || 'All checks passed' },
       { Metric: 'Chargeable Weight (kg)', Value: Number(airRes.chargeable.chargeableWeightKg.toFixed(1)), Detail: `Divisor ÷${airRes.chargeable.divisor} (Actual ${airRes.chargeable.actualWeightKg.toFixed(1)} kg / Vol ${airRes.chargeable.volumetricWeightKg.toFixed(1)} kg)` },
-      { Metric: 'Volumetric Penalty (kg)', Value: Number(airRes.chargeable.volumetricPenaltyKg.toFixed(1)), Detail: airRes.chargeable.densityAlert ? 'Volume makes air uneconomic — consider sea' : 'Density within air threshold' },
+      { Metric: 'Volumetric Penalty (kg)', Value: Number(airRes.chargeable.volumetricPenaltyKg.toFixed(1)), Detail: airRes.chargeable.densityAlert ? 'Volume makes air uneconomic, consider sea' : 'Density within air threshold' },
       { Metric: 'ULDs Required', Value: airRes.uld.uldsRequired, Detail: `${airRes.uld.uldLabel} (${airRes.uld.volumeUtilPct.toFixed(0)}% vol)` },
       { Metric: 'Cutoff Status', Value: airRes.uld.willMissCutoff ? 'WILL MISS CUTOFF' : 'ON TIME', Detail: `Door-to-door ${airRes.uld.doorToDoorHours} h` },
       { Metric: 'Flight Risk & Lead Time (Days)', Value: airRes.flightRisk.projectedLeadTimeDays, Detail: `Missed connection risk ${airRes.flightRisk.missedConnectionProbPct}%` },
@@ -375,7 +375,7 @@ export function exportToMarkdown({
   }
 
   const md = [
-    `# 🚢 ShipCost Optimizer — Executive Logistics Briefing`,
+    `# 🚢 ShipCost Optimizer, Executive Logistics Briefing`,
     ``,
     `**Scenario:** ${activeScenario.name}  `,
     `**Active Transport Mode:** ${activeMode.toUpperCase()}  `,
@@ -484,6 +484,9 @@ export function serializeScenarioCsv({ activeScenario, results, settings, transp
   sections.push(`Quote History JSON,${csvTextCell(JSON.stringify(activeScenario.quoteHistory || []))}`);
   sections.push(`Audit Log JSON,${csvTextCell(JSON.stringify(activeScenario.auditLog || []))}`);
   sections.push(`Technical Logistics JSON,${csvTextCell(JSON.stringify({ product: { hsCode: p.hsCode, countryOfOrigin: p.countryOfOrigin, importCountry: p.importCountry, importDate: p.importDate, tariffVersion: p.tariffVersion, tariffSource: p.tariffSource, cartonLengthCm: p.cartonLengthCm, cartonWidthCm: p.cartonWidthCm, cartonHeightCm: p.cartonHeightCm }, profiles: activeScenario.profiles, tariffRules: activeScenario.tariffRules || [], shipmentEvents: activeScenario.shipmentEvents || [] }))}`);
+  sections.push(`Demurrage Cases JSON,${csvTextCell(JSON.stringify(activeScenario.demurrageCases || []))}`);
+  sections.push(`Compliance Documents JSON,${csvTextCell(JSON.stringify(activeScenario.complianceDocuments || []))}`);
+  sections.push(`Customs Config JSON,${csvTextCell(JSON.stringify(activeScenario.customsConfig || null))}`);
 
   // Section 2: Shipping Profiles
   sections.push('');

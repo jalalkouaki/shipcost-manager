@@ -140,6 +140,9 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
   let quoteHistory: Scenario['quoteHistory'] = [];
   let auditLog: Scenario['auditLog'] = [];
   let technicalData: { product?: Partial<ProductBase>; profiles?: ShippingProfile[]; tariffRules?: Scenario['tariffRules']; shipmentEvents?: Scenario['shipmentEvents'] } = {};
+  let demurrageCases: Scenario['demurrageCases'] = [];
+  let complianceDocuments: Scenario['complianceDocuments'] = [];
+  let customsConfig: Scenario['customsConfig'] | undefined;
 
   let matchedAny = false;
 
@@ -221,6 +224,12 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
           try { auditLog = JSON.parse(valStr); } catch { return { success: false, error: 'Audit log data is malformed.' }; }
         } else if (k === 'technicallogisticsjson') {
           try { technicalData = JSON.parse(valStr); } catch { return { success: false, error: 'Technical logistics data is malformed.' }; }
+        } else if (k === 'demurragecasesjson') {
+          try { demurrageCases = JSON.parse(valStr); } catch { return { success: false, error: 'Demurrage cases data is malformed.' }; }
+        } else if (k === 'compliancedocumentsjson') {
+          try { complianceDocuments = JSON.parse(valStr); } catch { return { success: false, error: 'Compliance documents data is malformed.' }; }
+        } else if (k === 'customsconfigjson') {
+          try { const parsed = JSON.parse(valStr); if (parsed && typeof parsed === 'object') customsConfig = parsed; } catch { return { success: false, error: 'Customs config data is malformed.' }; }
         }
       }
     }
@@ -502,6 +511,9 @@ export function parseCsvToScenario(csvContent: string, fileName: string = 'impor
     auditLog: Array.isArray(auditLog) ? auditLog.filter(item => item && typeof item.id === 'string' && typeof item.action === 'string' && typeof item.detail === 'string').slice(-1000) : [],
     tariffRules: Array.isArray(technicalData.tariffRules) ? technicalData.tariffRules : [],
     shipmentEvents: Array.isArray(technicalData.shipmentEvents) ? technicalData.shipmentEvents : [],
+    demurrageCases: Array.isArray(demurrageCases) ? demurrageCases : [],
+    complianceDocuments: Array.isArray(complianceDocuments) ? complianceDocuments : [],
+    ...(customsConfig ? { customsConfig } : {}),
   };
 
   const validationErrors = validateScenario(scenario);

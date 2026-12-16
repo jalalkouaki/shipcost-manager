@@ -11,6 +11,15 @@ import type {
 import { maxGridFitUnits } from './technicalLogistics.ts';
 
 /**
+ * Rounds currency amounts to 2 decimal places to prevent IEEE 754 float drift.
+ */
+export function roundCurrency(value: number): number {
+  if (!Number.isFinite(value) || value === 0) return 0;
+  const rounded = Math.sign(value) * Math.round((Math.abs(value) + Number.EPSILON) * 100) / 100;
+  return rounded === 0 ? 0 : rounded;
+}
+
+/**
  * Returns the effective base unit cost at order quantity q based on price breaks.
  */
 export function getUnitCostForQ(q: number, product: ProductBase): number {
@@ -44,7 +53,7 @@ export function calculateTotalCost(
   const ss = product.safetyStock;
 
   if (d === 0 || q <= 0) {
-    return { shippingCost: 0, accessorialChargesCost: 0, holdingCost: 0, purchaseCost: 0, totalCost: 0, unitCostAtQ: baseCost };
+    return { shippingCost: 0, accessorialChargesCost: 0, holdingCost: 0, purchaseCost: 0, totalCost: 0, unitCostAtQ: roundCurrency(baseCost) };
   }
 
   let shippingCost = 0;
@@ -72,7 +81,14 @@ export function calculateTotalCost(
   const purchaseCost = d * effectiveLandedCost;
   const totalCost = shippingCost + accessorialChargesCost + holdingCost + purchaseCost;
 
-  return { shippingCost, accessorialChargesCost, holdingCost, purchaseCost, totalCost, unitCostAtQ: baseCost };
+  return {
+    shippingCost: roundCurrency(shippingCost),
+    accessorialChargesCost: roundCurrency(accessorialChargesCost),
+    holdingCost: roundCurrency(holdingCost),
+    purchaseCost: roundCurrency(purchaseCost),
+    totalCost: roundCurrency(totalCost),
+    unitCostAtQ: roundCurrency(baseCost),
+  };
 }
 
 /**
@@ -305,11 +321,12 @@ export function findOptimalQ(
     }
   }
 
-  const effectiveLandedCost = optUnitCost * (1 + (product.dutyRate || 0) / 100);
+  const rawLandedCost = optUnitCost * (1 + (product.dutyRate || 0) / 100);
   const shipmentsPerYear = d / optimalQ;
-  const avgInventoryValue = (optimalQ / 2 + product.safetyStock) * effectiveLandedCost;
-  const daysOfInventory = (avgInventoryValue / effectiveLandedCost) / (d / 365);
-  const cashTiedUp = (optimalQ / 2) * effectiveLandedCost;
+  const avgInventoryUnits = optimalQ / 2 + product.safetyStock;
+  const avgInventoryValue = roundCurrency(avgInventoryUnits * rawLandedCost);
+  const daysOfInventory = avgInventoryUnits / (d / 365);
+  const cashTiedUp = roundCurrency((optimalQ / 2) * rawLandedCost);
 
   const carbon = calculateCarbonMetrics(optimalQ, d, profile, product);
   const stockout = calculateStockoutMetrics(optimalQ, d, profile, product.safetyStock, product.demandCvPct ?? 20);
@@ -317,17 +334,17 @@ export function findOptimalQ(
   return {
     profileId: profile.id,
     optimalQ,
-    minTotalCost,
-    shippingCost: optShippingCost,
-    holdingCost: optHoldingCost,
-    purchaseCost: optPurchaseCost,
-    effectiveUnitCostAtQ: optUnitCost,
+    minTotalCost: roundCurrency(minTotalCost),
+    shippingCost: roundCurrency(optShippingCost),
+    holdingCost: roundCurrency(optHoldingCost),
+    purchaseCost: roundCurrency(optPurchaseCost),
+    effectiveUnitCostAtQ: roundCurrency(optUnitCost),
     shipmentsPerYear,
     avgInventoryValue,
     daysOfInventory,
     cashTiedUp,
-    effectiveLandedCost,
-    accessorialChargesCost: optAccessorialCost,
+    effectiveLandedCost: roundCurrency(rawLandedCost),
+    accessorialChargesCost: roundCurrency(optAccessorialCost),
     carbon,
     stockout,
     costCurve

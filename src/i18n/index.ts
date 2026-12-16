@@ -1,5 +1,6 @@
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { safeGetItem } from '../utils/safeStorage';
 import en from './locales/en.json';
 import ar from './locales/ar.json';
 import fr from './locales/fr.json';
@@ -33,14 +34,14 @@ const SUPPORTED_CODES = new Set(SUPPORTED_LANGUAGES.map((l) => l.code));
 export function getInitialLanguage(): string {
   if (typeof window === 'undefined') return 'en';
   try {
-    const savedSettings = localStorage.getItem('shipcost-settings');
+    const savedSettings = safeGetItem('shipcost-settings');
     if (savedSettings) {
       const parsed = JSON.parse(savedSettings);
       if (parsed?.language && SUPPORTED_CODES.has(parsed.language)) {
         return parsed.language;
       }
     }
-    const savedLang = localStorage.getItem('shipcost-language');
+    const savedLang = safeGetItem('shipcost-language');
     if (savedLang && SUPPORTED_CODES.has(savedLang)) {
       return savedLang;
     }

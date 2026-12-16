@@ -52,10 +52,11 @@
 - **Buyer vs. Supplier Comparison**: Compares buyer-managed annual cost with supplier unit quotes and records quote term, delivery point, duty inclusion, validity, notes, and source URL.
 - **Quote History**: Quote records are saved with the scenario and included in JSON and CSV exports. Confirm the delivery point and duty basis before comparing quotes.
 
-### 9. CSV Scenario & SKU Import
-- **Direct File Import**: Upload and parse CSV files directly through the **Import** button in the top navigation bar.
-- **Recognized formats**: Parses ShipCost multi-section exports, supported legacy summary layouts, and tabular SKU or freight-profile data. Arbitrary CSV layouts are not guaranteed to import.
-- **Input limits and errors**: Files are limited to 10 MB. Empty, binary, corrupted, or unrecognized input is rejected with an error message.
+### 9. CSV & PDF/OCR Scenario Import
+- **Direct File Import**: Upload and parse `.csv` or `.pdf` files directly through the **Import** button in the top navigation bar.
+- **PDF Text & OCR Fallback**: Extracts selectable text from digital PDFs via `pdfjs-dist` and automatically falls back to `tesseract.js` OCR on rendered pages when a scanned/image-only PDF is uploaded.
+- **Recognized formats**: Parses ShipCost multi-section exports, supported legacy summary layouts, tabular SKU/freight-profile CSVs, and `Key: Value` PDF/OCR text. Arbitrary layouts are not guaranteed to import.
+- **Input limits and actionable errors**: Files are limited to 10 MB. Empty, binary, corrupted, or unrecognized inputs are rejected with a clear error message and an example `variable: value` format showing how ShipCost reads import data.
 - **Results after import**: Valid imported scenarios become active and their calculated results are shown. Review imported assumptions and freight rates before using a recommendation.
 
 ### 10. Multi-Format Export Center
@@ -94,9 +95,9 @@ Export logistics models and analytical results in multiple standardized formats:
 - **Local service manager**: A loopback-only dashboard to start or stop the web app, set its browser title, configure default currency and language (`/__app-config`), and manage passcode protection. Readiness requires the Vite development marker and a ShipCost-specific page marker; a different service on the app port is reported as a conflict.
 
 ### 14. Multi-Scenario Management, Comparison & Permalinks
-- **Scenario Switching & Persistence**: Create (clone), rename, switch between, and delete scenarios, persisted in `localStorage`.
+- **Scenario Switching & Resilient Persistence**: Create (clone), rename, switch between, and delete scenarios, persisted in `localStorage` via a safe storage wrapper (`safeStorage.ts`) that guards against `QuotaExceededError`, blocked storage (`SecurityError`), and partially corrupted entries.
 - **Side-by-Side Scenario Comparison**: When 2 or more scenarios exist, compares each scenario's best freight profile, optimal order quantity, and minimum annual cost (reflecting any active demand sensitivity multiplier).
-- **Shareable URL Permalinks**: Encodes the active scenario into a Base64 URL hash (`#scenario=...`) via the **Share** button and copies the link to the clipboard for direct loading.
+- **Shareable URL Permalinks**: Encodes the active scenario into a Base64 URL hash (`#scenario=...`) via the **Share** button. Opening a permalink merges the shared scenario with your existing saved scenarios without overwriting them, and deduplicates repeated opens by content hash.
 
 ### 15. Assumption Sources & Audit Log
 - **Evidence Linking**: Attach references to specific scenario assumptions (e.g., unit cost, freight rate, duty rate, lead time) with a title, validated `http`/`https` URL, notes, and timestamp.
@@ -125,6 +126,15 @@ Export logistics models and analytical results in multiple standardized formats:
 - **Air (Belly / Freighter)**: Chargeable weight (`÷ 6000` standard / `÷ 5000` express) with volumetric penalty & low-density alert, ULD/pallet build feasibility (`LD3`, `PMC`, `PAG`) & cutoff-to-delivery schedule, SPX/IATA DGR/Lithium/Cold-chain compliance gate (hard-blocking on violations), AWB & flight-frequency/connection risk, FSC/SSC/AWB surcharge stacking & all-in per-kg landed cost, and Assumptions & Limits.
 - **Land (Road / Rail / Intermodal)**: Pallet/LDM/axle-load validator, multi-stop route feasibility with ELD driving-hour limits & border-crossing dwell, cross-dock vs. direct comparison with pallet-exchange accounting, ADR/Cabotage/ATP compliance gate (hard-blocking on violations), Rail vs. Road vs. Intermodal cost & CO₂e comparison with terminal dwell and empty-running load factor, and Assumptions & Limits.
 
+### 19. Customs Valuation, Quote Vault, Demurrage Evidence & Compliance Vault
+- **Customs Duty, Tax & Origin Calculator (`CustomsCalculatorPanel`)**: Models `CIF`/`FOB`/`DDP`/`EXW` customs valuation, FTA preferential origin qualification (EU–Morocco EUR.1, AfCFTA, USMCA, EU–UK TCA, Custom FTA with RVC threshold and origin-proof checks), parafiscal fees, excise, and recoverable/non-recoverable import VAT.
+- **Quote Versioning, Expiry & FX Snapshot (`QuoteVaultPanel`)**: Tracks supplier/carrier quote revisions (`v1`, `v2`…), expiry status (`active`, `expiring_soon`, `expired`, `superseded`), and locked FX conversion rates.
+- **Demurrage & Detention Evidence Pack (`DemurrageEvidencePanel`)**: Builds dispute-ready D&D, airport storage, and detention packs with Last Free Day (LFD), billable days, disputed vs. net payable amounts, DCSA milestone timeline sync, and Markdown export.
+- **Document Checklist & Compliance Evidence Vault (`ComplianceVaultPanel`)**: Mode-aware trade document checklist (`Water`, `Air`, `Land`), expiry monitoring, readiness percentage, and verifiable evidence links.
+
+### 20. In-App Settings Q&A
+- **Built-in FAQ & Support**: Clicking **Q&A** inside the **Settings** modal opens answers to common logistics, validation, currency, export, and storage questions, with direct email support (`jalalkouaki@outlook.com`).
+
 ---
 
 ## Tech Stack
@@ -137,7 +147,8 @@ Export logistics models and analytical results in multiple standardized formats:
 | **Icons** | Lucide React |
 | **Internationalization** | `i18next`, `react-i18next` (9 languages, automatic RTL) |
 | **Spreadsheet Engine** | SheetJS (`xlsx`) |
-| **Data Import Engine** | RFC 4180 CSV parser & validator (`src/utils/csvImporter.ts`) |
+| **Data Import Engine** | RFC 4180 CSV parser (`csvImporter.ts`) + PDF/OCR importer (`pdfjs-dist`, `tesseract.js`) |
+| **Testing & Quality** | `node:test` (39 unit/integration tests), Playwright (13 E2E tests), `oxlint` |
 | **Currency & Format Engine** | Multi-currency formatter (`src/utils/format.ts`) |
 | **Accessibility Engine** | 9-language Unicode Braille standards & ASCII Braille (`.brf`) |
 | **Simulation Engine** | Monte Carlo lead time simulator (Box-Muller Gaussian jitter) |
@@ -222,6 +233,14 @@ To preview the production bundle locally:
 npm run preview
 ```
 
+## Testing & Linting
+
+```bash
+npm run lint      # oxlint static analysis
+npm test          # 39 Node.js unit & integration tests
+npm run test:e2e  # 13 Playwright headless Chromium E2E tests
+```
+
 ---
 
 ## Project Structure
@@ -252,7 +271,11 @@ shipcost-manager/
 │   │   ├── TechnicalLogisticsPanel.tsx # Route costs, tariff rules, and shipment events
 │   │   ├── RunAnalysisButton.tsx    # Optimization trigger with validation
 │   │   ├── SensitivitySlider.tsx    # Demand sensitivity shock simulator
-│   │   ├── SettingsPanel.tsx        # Language, currency & default holding cost config
+│   │   ├── ComplianceVaultPanel.tsx # Mode-aware trade document checklist & evidence vault
+│   │   ├── CustomsCalculatorPanel.tsx # CIF/FOB/DDP customs, FTA origin, and VAT calculator
+│   │   ├── DemurrageEvidencePanel.tsx # D&D dispute pack builder and Markdown export
+│   │   ├── QuoteVaultPanel.tsx      # Versioned quotes, expiry alerts, and FX snapshots
+│   │   ├── SettingsPanel.tsx        # Language, currency, holding cost config & Q&A modal
 │   │   ├── ShippingProfilesForm.tsx # LCL and FCL freight profile cards
 │   │   ├── ThemeMenu.tsx            # Light/dark mode & draggable color theme picker
 │   │   ├── TransportModeDropdown.tsx # Header Land / Water / Air mode switcher
@@ -282,6 +305,11 @@ shipcost-manager/
 │   │   ├── technicalLogistics.ts    # Tariff, event, W/M, and FCL packing rules
 │   │   ├── stockoutSimulation.ts    # Reproducible lead-time demand simulation
 │   │   ├── csvImporter.ts           # RFC 4180 CSV parser, validator, and scenario importer
+│   │   ├── pdfOcrImporter.ts        # PDF text extraction (pdfjs-dist) & OCR fallback (tesseract.js)
+│   │   ├── customsCalculator.ts     # Customs valuation, FTA RVC, excise & VAT engine
+│   │   ├── demurrageEvidence.ts     # D&D clock, milestone sync & Markdown evidence pack
+│   │   ├── complianceChecklist.ts   # Mode-aware document templates & expiry readiness
+│   │   ├── safeStorage.ts           # Safe localStorage wrapper (QuotaExceeded/SecurityError)
 │   │   ├── exportReport.ts          # Multi-format export engine (XLSX, MD, JSON, CSV)
 │   │   ├── format.ts                # Multi-currency and compact number formatter
 │   │   ├── permalink.ts             # Base64 URL hash serializer & deserializer

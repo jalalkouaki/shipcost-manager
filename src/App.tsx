@@ -16,23 +16,25 @@ import {
 } from 'lucide-react';
 import { TransportModeDropdown } from './components/TransportModeDropdown';
 import { WaterModePanel } from './components/modes/WaterModePanel';
-import { AirModePanel } from './components/modes/AirModePanel';
-import { LandModePanel } from './components/modes/LandModePanel';
+const AirModePanel = lazy(() => import('./components/modes/AirModePanel').then(m => ({ default: m.AirModePanel })));
+const LandModePanel = lazy(() => import('./components/modes/LandModePanel').then(m => ({ default: m.LandModePanel })));
 import { WaterModeControls } from './components/modes/WaterModeControls';
-import { AirModeControls } from './components/modes/AirModeControls';
-import { LandModeControls } from './components/modes/LandModeControls';
+const AirModeControls = lazy(() => import('./components/modes/AirModeControls').then(m => ({ default: m.AirModeControls })));
+const LandModeControls = lazy(() => import('./components/modes/LandModeControls').then(m => ({ default: m.LandModeControls })));
 import { ThemeMenu } from './components/ThemeMenu';
 import { DEFAULT_THEME_ID, isValidThemeId, type ThemeId } from './utils/themes';
+import { safeGetItem, safeSetItem } from './utils/safeStorage';
 import { ScenarioProvider } from './context/ScenarioContext';
 import { useScenario } from './context/useScenario';
 import { parseCsvToScenario } from './utils/csvImporter';
+import { formatImportErrorWithExample, importPdfWithOcr } from './utils/pdfOcrImporter';
 import { ProductForm } from './components/ProductForm';
 import { ShippingProfilesForm } from './components/ShippingProfilesForm';
 import { SensitivitySlider } from './components/SensitivitySlider';
 import { ResultsPanel } from './components/ResultsPanel';
 const CostComparisonChart = lazy(() => import('./components/charts/CostComparisonChart').then(m => ({ default: m.CostComparisonChart })));
 const CostCurveChart = lazy(() => import('./components/charts/CostCurveChart').then(m => ({ default: m.CostCurveChart })));
-import { SettingsPanel } from './components/SettingsPanel';
+const SettingsPanel = lazy(() => import('./components/SettingsPanel').then(m => ({ default: m.SettingsPanel })));
 import { PasscodeGate } from './components/PasscodeGate';
 import { RunAnalysisButton } from './components/RunAnalysisButton';
 import { InventoryImpact } from './components/InventoryImpact';
@@ -43,7 +45,11 @@ import { CarbonFootprintESG } from './components/CarbonFootprintESG';
 import { IncotermsComparison } from './components/IncotermsComparison';
 import { ScenarioSourcesPanel } from './components/ScenarioSourcesPanel';
 import { ScenarioComparison } from './components/ScenarioComparison';
-import { TechnicalLogisticsPanel } from './components/TechnicalLogisticsPanel';
+const TechnicalLogisticsPanel = lazy(() => import('./components/TechnicalLogisticsPanel').then(m => ({ default: m.TechnicalLogisticsPanel })));
+const QuoteVaultPanel = lazy(() => import('./components/QuoteVaultPanel').then(m => ({ default: m.QuoteVaultPanel })));
+const DemurrageEvidencePanel = lazy(() => import('./components/DemurrageEvidencePanel').then(m => ({ default: m.DemurrageEvidencePanel })));
+const ComplianceVaultPanel = lazy(() => import('./components/ComplianceVaultPanel').then(m => ({ default: m.ComplianceVaultPanel })));
+const CustomsCalculatorPanel = lazy(() => import('./components/CustomsCalculatorPanel').then(m => ({ default: m.CustomsCalculatorPanel })));
 
 const Dashboard = () => {
   const { t } = useTranslation();
@@ -62,7 +68,7 @@ const Dashboard = () => {
 
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('shipcost-theme');
+      const saved = safeGetItem('shipcost-theme');
       if (saved) return saved === 'dark';
       return document.documentElement.classList.contains('dark') || window.matchMedia('(prefers-color-scheme: dark)').matches;
     }
@@ -71,7 +77,7 @@ const Dashboard = () => {
 
   const [colorTheme, setColorTheme] = useState<ThemeId>(() => {
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('shipcost-color-theme');
+      const saved = safeGetItem('shipcost-color-theme');
       if (isValidThemeId(saved)) return saved;
     }
     return DEFAULT_THEME_ID;
@@ -79,6 +85,7 @@ const Dashboard = () => {
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const storageWarnedRef = useRef(false);
   const [importNotification, setImportNotification] = useState<{
     type: 'success' | 'error';
     message: string;
@@ -97,17 +104,25 @@ const Dashboard = () => {
     if (isDark) {
       root.classList.add('dark');
       root.style.colorScheme = 'dark';
-      localStorage.setItem('shipcost-theme', 'dark');
+      const saved = safeSetItem('shipcost-theme', 'dark');
+      if (!saved && !storageWarnedRef.current) {
+        storageWarnedRef.current = true;
+        console.warn('Unable to persist theme preference; using in-memory theme.');
+      }
     } else {
       root.classList.remove('dark');
       root.style.colorScheme = 'light';
-      localStorage.setItem('shipcost-theme', 'light');
+      const saved = safeSetItem('shipcost-theme', 'light');
+      if (!saved && !storageWarnedRef.current) {
+        storageWarnedRef.current = true;
+        console.warn('Unable to persist theme preference; using in-memory theme.');
+      }
     }
   }, [isDark]);
 
   useEffect(() => {
     document.documentElement.dataset.theme = colorTheme;
-    localStorage.setItem('shipcost-color-theme', colorTheme);
+    safeSetItem('shipcost-color-theme', colorTheme);
   }, [colorTheme]);
 
   const handleCreateScenario = () => {
@@ -117,12 +132,43 @@ const Dashboard = () => {
     }
   };
 
-  const handleCsvFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleCsvFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     // Reset input so same file can be re-selected if updated
     e.target.value = '';
+
+    const showImportError = (rawMessage: string) => {
+      const errMsg = rawMessage.includes('Make sure your file matches how ShipCost reads import data.')
+        ? rawMessage
+        : formatImportErrorWithExample(rawMessage);
+      setImportNotification({
+        type: 'error',
+        message: errMsg,
+      });
+      alert(errMsg);
+    };
+
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    if (isPdf) {
+      setImportNotification({
+        type: 'success',
+        message: `Reading PDF / running OCR on "${file.name}"...`,
+      });
+      const result = await importPdfWithOcr(file);
+      if (result.success && result.scenario) {
+        importScenario(result.scenario);
+        setImportNotification({
+          type: 'success',
+          message: t('header.importSuccess', { name: result.scenario.name, file: file.name }),
+        });
+        setTimeout(() => setImportNotification(null), 6000);
+      } else {
+        showImportError(result.error || t('header.importErrorInvalid'));
+      }
+      return;
+    }
 
     const reader = new FileReader();
     reader.onload = (event) => {
@@ -138,30 +184,15 @@ const Dashboard = () => {
           });
           setTimeout(() => setImportNotification(null), 6000);
         } else {
-          const errMsg = result.error || t('header.importErrorInvalid');
-          setImportNotification({
-            type: 'error',
-            message: errMsg
-          });
-          alert(errMsg);
+          showImportError(result.error || t('header.importErrorInvalid'));
         }
       } catch (err: any) {
-        const errMsg = t('header.importErrorPrefix', { message: err?.message || t('header.importErrorUnexpected') });
-        setImportNotification({
-          type: 'error',
-          message: errMsg
-        });
-        alert(errMsg);
+        showImportError(t('header.importErrorPrefix', { message: err?.message || t('header.importErrorUnexpected') }));
       }
     };
 
     reader.onerror = () => {
-      const errMsg = t('header.importErrorDisk');
-      setImportNotification({
-        type: 'error',
-        message: errMsg
-      });
-      alert(errMsg);
+      showImportError(t('header.importErrorDisk'));
     };
 
     reader.readAsText(file);
@@ -217,12 +248,12 @@ const Dashboard = () => {
                   <Download size={13} className="text-brand-600 dark:text-brand-400" /> {t('header.clone')}
                 </button>
 
-                {/* Hidden CSV file input */}
+                {/* Hidden CSV / PDF file input */}
                 <input
                   type="file"
                   ref={fileInputRef}
                   onChange={handleCsvFileChange}
-                  accept=".csv,text/csv"
+                  accept=".csv,text/csv,.pdf,application/pdf"
                   className="hidden"
                 />
 
@@ -288,7 +319,7 @@ const Dashboard = () => {
               ) : (
                 <CheckCircle2 size={16} className="text-emerald-500 shrink-0" />
               )}
-              <span>{importNotification.message}</span>
+              <span className="whitespace-pre-line">{importNotification.message}</span>
             </div>
             <button
               onClick={() => setImportNotification(null)}
@@ -309,10 +340,11 @@ const Dashboard = () => {
         </p>
       </div>
 
-      <main className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex flex-col xl:flex-row gap-8 items-start">
-          {/* Left Column Controls */}
-          <div className="w-full xl:w-[460px] shrink-0 space-y-6 xl:sticky top-24 print:hidden">
+      <Suspense fallback={null}>
+        <main className="max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex flex-col gap-8">
+          {/* Controls Section */}
+          <div className="w-full space-y-6 print:hidden">
             <ProductForm />
             {transportMode === 'water' && (
               <>
@@ -325,12 +357,63 @@ const Dashboard = () => {
             <SensitivitySlider />
             <TechnicalLogisticsPanel />
             <ScenarioSourcesPanel />
+
+            <details className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+              <summary className="cursor-pointer px-5 py-4 font-bold text-sm text-slate-900 dark:text-slate-100 select-none">
+                {t('customsCalc.title')}
+              </summary>
+              <div className="px-2 pb-2">
+                <CustomsCalculatorPanel section="inputs" />
+              </div>
+            </details>
+
+            <details className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+              <summary className="cursor-pointer px-5 py-4 font-bold text-sm text-slate-900 dark:text-slate-100 select-none">
+                {t('quoteVault.title')}
+              </summary>
+              <div className="px-2 pb-2">
+                <QuoteVaultPanel />
+              </div>
+            </details>
+
+            <details className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+              <summary className="cursor-pointer px-5 py-4 font-bold text-sm text-slate-900 dark:text-slate-100 select-none">
+                {t('complianceVault.title')}
+              </summary>
+              <div className="px-2 pb-2">
+                <ComplianceVaultPanel />
+              </div>
+            </details>
+
+            <details className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
+              <summary className="cursor-pointer px-5 py-4 font-bold text-sm text-slate-900 dark:text-slate-100 select-none">
+                {t('demurragePack.title')}
+              </summary>
+              <div className="px-2 pb-2">
+                <DemurrageEvidencePanel />
+              </div>
+            </details>
+
             <RunAnalysisButton />
           </div>
 
-          {/* Results Column */}
-          <div className="flex-1 w-full min-w-0 pb-16 space-y-6">
-            {transportMode === 'air' ? (
+          {/* Results Section (always below controls) */}
+          <section aria-label="Results" className="w-full min-w-0 pb-16 space-y-6">
+            {!isAnalysisFresh ? (
+              <div className="min-h-[260px] flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-3xl print:hidden bg-white/40 dark:bg-slate-900/30 p-8">
+                <div className="w-16 h-16 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center mb-4 shadow-inner">
+                  <MousePointerClick size={32} />
+                </div>
+                <h2 className="text-xl font-bold mb-2 text-slate-800 dark:text-slate-200 tracking-tight">
+                  {t('emptyState.title')}
+                </h2>
+                <p className="max-w-md text-center text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+                  {t('emptyState.descriptionBefore')}{' '}
+                  <strong className="text-brand-600 dark:text-brand-400 font-semibold">{t('emptyState.descriptionAction')}</strong>{' '}
+                  {t('emptyState.descriptionAfter')}
+                </p>
+              </div>
+            ) : transportMode === 'air' ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-4 print:hidden bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
                   <div>
@@ -344,6 +427,7 @@ const Dashboard = () => {
                   <ExportButtons />
                 </div>
                 <AirModePanel />
+                <CustomsCalculatorPanel section="results" />
               </>
             ) : transportMode === 'land' ? (
               <>
@@ -359,8 +443,9 @@ const Dashboard = () => {
                   <ExportButtons />
                 </div>
                 <LandModePanel />
+                <CustomsCalculatorPanel section="results" />
               </>
-            ) : isAnalysisFresh ? (
+            ) : (
               <>
                 {/* Export Options */}
                 <div className="flex flex-wrap items-center justify-between gap-4 print:hidden bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm">
@@ -388,8 +473,9 @@ const Dashboard = () => {
                   </div>
                 </Suspense>
 
-                {/* Incoterms Matrix */}
+                {/* Incoterms Matrix & Customs Tax Output */}
                 <IncotermsComparison />
+                <CustomsCalculatorPanel section="results" />
 
                 {/* Lead Time & Stockout Simulator */}
                 <LeadTimeStockoutSimulator />
@@ -403,26 +489,13 @@ const Dashboard = () => {
                 {/* Evaluation Table */}
                 <EvaluationTable />
               </>
-            ) : (
-              <div className="h-full min-h-[460px] flex flex-col items-center justify-center text-slate-400 dark:text-slate-500 border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-3xl print:hidden bg-white/40 dark:bg-slate-900/30 p-8">
-                <div className="w-16 h-16 rounded-2xl bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 flex items-center justify-center mb-4 shadow-inner">
-                  <MousePointerClick size={32} />
-                </div>
-                <h2 className="text-xl font-bold mb-2 text-slate-800 dark:text-slate-200 tracking-tight">
-                  {t('emptyState.title')}
-                </h2>
-                <p className="max-w-md text-center text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
-                  {t('emptyState.descriptionBefore')}{' '}
-                  <strong className="text-brand-600 dark:text-brand-400 font-semibold">{t('emptyState.descriptionAction')}</strong>{' '}
-                  {t('emptyState.descriptionAfter')}
-                </p>
-              </div>
             )}
-          </div>
+          </section>
         </div>
-      </main>
+        </main>
 
-      <SettingsPanel isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+        <SettingsPanel isOpen={isSettingsOpen} onClose={() => setIsSettingsOpen(false)} />
+      </Suspense>
     </div>
   );
 };

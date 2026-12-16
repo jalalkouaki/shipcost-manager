@@ -5,15 +5,23 @@ export const MAX_AUDIT_ENTRIES = 1_000;
 export const MAX_QUOTE_HISTORY = 500;
 export const MAX_TARIFF_RULES = 500;
 export const MAX_SHIPMENT_EVENTS = 500;
+export const MAX_DEMURRAGE_CASES = 100;
+export const MAX_COMPLIANCE_DOCUMENTS = 200;
 export const CURRENT_SCHEMA_VERSION = 2;
 const MAX_SOURCE_TITLE = 120;
 const MAX_SOURCE_NOTES = 1_000;
 const MAX_SOURCE_URL = 2_048;
 
 export function migrateScenario(input: Scenario): Scenario {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return input;
+  }
   // Preserve newer payloads byte-for-byte so validation can reject them. Never
   // reinterpret a schema this version of the app does not understand.
   if (input.schemaVersion !== undefined && (!Number.isInteger(input.schemaVersion) || input.schemaVersion < 1 || input.schemaVersion > CURRENT_SCHEMA_VERSION)) return input;
+  const rawProduct = input.product && typeof input.product === 'object' && !Array.isArray(input.product)
+    ? input.product
+    : ({} as Scenario['product']);
   const sources = Array.isArray(input.sources) ? input.sources
     .filter(source => source && typeof source.id === 'string' && typeof source.title === 'string' && typeof source.url === 'string' && isSafeHttpUrl(source.url))
     .slice(-MAX_ASSUMPTION_SOURCES)
@@ -32,7 +40,9 @@ export function migrateScenario(input: Scenario): Scenario {
   const auditLog = Array.isArray(input.auditLog) ? input.auditLog
     .filter(entry => entry && typeof entry.id === 'string' && typeof entry.action === 'string' && typeof entry.detail === 'string' && isDateString(entry.at))
     .slice(-MAX_AUDIT_ENTRIES) : [];
-  const profiles = Array.isArray(input.profiles) ? input.profiles.map(profile => ({
+  const profiles = Array.isArray(input.profiles) ? input.profiles
+    .filter(profile => profile && typeof profile === 'object')
+    .map(profile => ({
     ...profile,
     accessorialCharges: Array.isArray(profile.accessorialCharges) ? profile.accessorialCharges
       .filter(charge => charge && typeof charge.id === 'string' && typeof charge.name === 'string' && Number.isFinite(charge.amount) && charge.amount >= 0 && ['per_shipment', 'per_unit', 'annual'].includes(charge.basis))
@@ -44,6 +54,12 @@ export function migrateScenario(input: Scenario): Scenario {
   const shipmentEvents = Array.isArray(input.shipmentEvents) ? input.shipmentEvents
     .filter(event => event && typeof event.id === 'string' && typeof event.eventType === 'string' && isDateString(event.eventTime) && typeof event.source === 'string')
     .slice(-MAX_SHIPMENT_EVENTS) : [];
+  const demurrageCases = Array.isArray(input.demurrageCases) ? input.demurrageCases
+    .filter(item => item && typeof item.id === 'string' && typeof item.shipmentRef === 'string')
+    .slice(-MAX_DEMURRAGE_CASES) : [];
+  const complianceDocuments = Array.isArray(input.complianceDocuments) ? input.complianceDocuments
+    .filter(doc => doc && typeof doc.id === 'string' && typeof doc.name === 'string' && (!doc.evidenceUrl || isSafeHttpUrl(doc.evidenceUrl)))
+    .slice(-MAX_COMPLIANCE_DOCUMENTS) : [];
   const {
     secondarySkus: _removedSecondarySkus,
     incotermQuotes: _removedIncotermQuotes,
@@ -52,13 +68,15 @@ export function migrateScenario(input: Scenario): Scenario {
   return {
     ...cleanInput,
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    product: { ...input.product, demandCvPct: input.product.demandCvPct ?? 20 },
+    product: { ...rawProduct, demandCvPct: rawProduct.demandCvPct ?? 20 },
     profiles,
     sources,
     quoteHistory,
     auditLog,
     tariffRules,
     shipmentEvents,
+    demurrageCases,
+    complianceDocuments,
   };
 }
 
@@ -131,6 +149,11 @@ export function validateScenario(scenario: Scenario): string[] {
   if ((scenario.tariffRules || []).length > MAX_TARIFF_RULES) errors.push(`A scenario can include at most ${MAX_TARIFF_RULES} tariff rules.`);
   for (const event of scenario.shipmentEvents || []) if (!event || !event.id || !event.eventType || !isDateString(event.eventTime)) errors.push('Shipment events need a type and valid timestamp.');
   if ((scenario.shipmentEvents || []).length > MAX_SHIPMENT_EVENTS) errors.push(`A scenario can include at most ${MAX_SHIPMENT_EVENTS} shipment events.`);
+  if ((scenario.demurrageCases || []).length > MAX_DEMURRAGE_CASES) errors.push(`A scenario can include at most ${MAX_DEMURRAGE_CASES} demurrage evidence packs.`);
+  for (const doc of scenario.complianceDocuments || []) {
+    if (doc?.evidenceUrl && !isSafeHttpUrl(doc.evidenceUrl)) errors.push('Compliance document evidence URLs must use safe HTTP or HTTPS URLs.');
+  }
+  if ((scenario.complianceDocuments || []).length > MAX_COMPLIANCE_DOCUMENTS) errors.push(`A scenario can include at most ${MAX_COMPLIANCE_DOCUMENTS} compliance documents.`);
   return [...new Set(errors)];
 }
 

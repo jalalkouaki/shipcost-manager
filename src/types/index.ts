@@ -80,6 +80,9 @@ export interface Scenario {
   auditLog?: AuditEntry[];
   tariffRules?: TariffRule[];
   shipmentEvents?: ShipmentEvent[];
+  demurrageCases?: DemurrageEvidencePack[];
+  complianceDocuments?: ComplianceDocument[];
+  customsConfig?: CustomsConfig;
 }
 
 export interface AdditionalCharge {
@@ -149,6 +152,86 @@ export interface QuoteRecord {
   capturedAt: string;
   sourceUrl: string;
   notes: string;
+  version?: number;
+  quoteGroupId?: string;
+  parentQuoteId?: string;
+  status?: 'active' | 'superseded';
+  transportMode?: TransportMode;
+  fxRateToBase?: number;
+  fxBaseCurrency?: string;
+  fxSnapshotAt?: string;
+  fxSource?: string;
+  convertedUnitPrice?: number;
+}
+
+export interface DemurrageMilestone {
+  id: string;
+  label: string;
+  timestamp: string;
+  location: string;
+  source: string;
+}
+
+export interface DemurrageEvidenceItem {
+  id: string;
+  docType: 'bl_awb_cmr' | 'eir_gate_out' | 'customs_release' | 'terminal_notice' | 'carrier_correspondence' | 'other';
+  reference: string;
+  url?: string;
+  notes: string;
+  addedAt: string;
+}
+
+export interface DemurrageEvidencePack {
+  id: string;
+  transportMode: TransportMode;
+  shipmentRef: string;
+  equipmentOrWaybillRef: string;
+  carrierOrTerminal: string;
+  disputeReason: 'port_congestion' | 'customs_hold' | 'carrier_delay' | 'gate_closure' | 'blank_sailing' | 'force_majeure' | 'other';
+  freeDays: number;
+  dailyRate: number;
+  arrivalDate: string;
+  gateOutDate: string;
+  claimedAmount: number;
+  disputedAmount: number;
+  status: 'draft' | 'submitted' | 'recovered' | 'closed';
+  milestones: DemurrageMilestone[];
+  evidenceItems: DemurrageEvidenceItem[];
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ComplianceDocument {
+  id: string;
+  name: string;
+  category: 'transport' | 'customs' | 'origin' | 'safety' | 'commercial';
+  transportMode: TransportMode | 'all';
+  required: boolean;
+  status: 'missing' | 'pending_review' | 'verified' | 'expired';
+  referenceNumber: string;
+  issuer: string;
+  issuedAt?: string;
+  expiresAt?: string;
+  evidenceUrl?: string;
+  fileChecksum?: string;
+  verifiedBy?: string;
+  notes: string;
+}
+
+export interface CustomsConfig {
+  valuationIncoterm: 'EXW' | 'FOB' | 'CIF' | 'DDP';
+  insurancePct: number;
+  ftaProgram: 'none' | 'eu_ma' | 'afcfta' | 'usmca' | 'eu_uk' | 'custom';
+  preferentialDutyRate: number;
+  rvcActualPct: number;
+  rvcThresholdPct: number;
+  hasOriginProof: boolean;
+  parafiscalRatePct: number;
+  customsFlatFee: number;
+  exciseRatePct: number;
+  vatRatePct: number;
+  vatRecoverable: boolean;
 }
 
 export interface AuditEntry {

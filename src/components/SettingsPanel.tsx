@@ -2,7 +2,56 @@ import React, { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useScenario } from '../context/useScenario';
 import { SUPPORTED_LANGUAGES } from '../i18n';
-import { X, Save, SlidersHorizontal, DollarSign, Globe } from 'lucide-react';
+import { safeSetItem } from '../utils/safeStorage';
+import { X, Save, SlidersHorizontal, DollarSign, Globe, HelpCircle, ArrowLeft, Mail } from 'lucide-react';
+
+interface QaItem {
+  question: string;
+  answer: string;
+}
+
+const QA_ITEMS: QaItem[] = [
+  {
+    question: 'Why is "Run EOQ Optimization" disabled or showing a validation error?',
+    answer:
+      'Water EOQ optimization requires unit cost > 0, annual demand > 0, holding rate between 0% and 100%, and at least one shipping profile with a positive freight rate or landed charge (so a zero-cost profile cannot falsely win).',
+  },
+  {
+    question: 'Does changing the currency convert my prices automatically?',
+    answer:
+      'No. The Base Currency setting changes the display symbol across charts, tables, and exports (default MAD) without applying exchange-rate conversion. For multi-currency supplier quotes, use the Quote Vault FX fields.',
+  },
+  {
+    question: 'Where is my data stored, and will opening a shared permalink overwrite my scenarios?',
+    answer:
+      'All scenarios and settings are saved locally in your browser (localStorage) — there is no external database. Opening a #scenario= permalink merges the shared scenario into your list without overwriting existing saved scenarios, and deduplicates repeated opens.',
+  },
+  {
+    question: 'What is the difference between Water, Air, and Land modes?',
+    answer:
+      'Use the header mode switcher to plan Water (LCL/FCL ocean EOQ, W/M break-even, SOLAS VGM, demurrage), Air (chargeable weight ÷6000/÷5000, ULD build, IATA/DG checks), or Land (LDM, axle load, ELD driving limits, road vs. rail vs. intermodal).',
+  },
+  {
+    question: 'Why is my Air or Land shipment flagged or blocked by compliance?',
+    answer:
+      'Hard safety gates block shipments with missing air security screening, uncertified IATA/ADR dangerous goods, bulk lithium batteries (PI965) on belly aircraft, cabotage breaches, or unvalidated cold-chain/ATP equipment.',
+  },
+  {
+    question: 'How do Customs Duty, FTA Origin, and Supplier Price Breaks work?',
+    answer:
+      'The Customs Calculator applies the most specific active HS-code tariff rule and checks FTA Regional Value Content (RVC) plus proof of origin. Supplier Volume Discounts let you add quantity tiers so EOQ evaluates whether bulk discounts outweigh higher holding costs.',
+  },
+  {
+    question: 'How can I back up or share my scenarios?',
+    answer:
+      'Use Share in the top bar to copy a #scenario= permalink, or run an analysis and export to Excel (.xlsx), re-importable CSV, Markdown (.md), JSON, PDF, or 9-language Braille (.brf/.txt).',
+  },
+  {
+    question: 'Are the CO2e emissions and stockout figures verified carrier disclosures?',
+    answer:
+      'No. Built-in emissions factors and Monte Carlo stockout simulations (1,000 seeded cycles) are indicative planning estimates based on your inputs. Replace default factors with carrier or GLEC-verified data when available.',
+  },
+];
 
 interface CurrencyPreset {
   code: string;
@@ -32,10 +81,12 @@ export const SettingsPanel: React.FC<{ isOpen: boolean; onClose: () => void }> =
   const [customCurrency, setCustomCurrency] = useState('');
   const [defaultHolding, setDefaultHolding] = useState(20);
   const [statusMessage, setStatusMessage] = useState('');
+  const [showQa, setShowQa] = useState(false);
   const wasOpenRef = useRef(false);
 
   useEffect(() => {
     if (isOpen && !wasOpenRef.current && activeScenario) {
+      setShowQa(false);
       setStatusMessage('');
       setScenarioName(activeScenario.name);
       const activeLang = settings.language || i18n.language || 'en';
@@ -90,7 +141,7 @@ export const SettingsPanel: React.FC<{ isOpen: boolean; onClose: () => void }> =
     }
 
     i18n.changeLanguage(selectedLanguage);
-    localStorage.setItem('shipcost-language', selectedLanguage);
+    safeSetItem('shipcost-language', selectedLanguage);
 
     updateSettings({
       currency: finalCurrency,
@@ -99,7 +150,7 @@ export const SettingsPanel: React.FC<{ isOpen: boolean; onClose: () => void }> =
     });
 
     // Also persist to localStorage
-    localStorage.setItem('shipcost-settings', JSON.stringify({
+    safeSetItem('shipcost-settings', JSON.stringify({
       ...settings,
       currency: finalCurrency,
       defaultHoldingRate: defaultHolding,
@@ -119,22 +170,96 @@ export const SettingsPanel: React.FC<{ isOpen: boolean; onClose: () => void }> =
         <div className="flex items-center justify-between p-4 px-6 border-b border-slate-100 dark:border-slate-800">
           <div className="flex items-center gap-2">
             <div className="p-1.5 rounded-lg bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400">
-              <SlidersHorizontal size={16} />
+              {showQa ? <HelpCircle size={16} /> : <SlidersHorizontal size={16} />}
             </div>
             <h2 className="text-base font-bold text-slate-900 dark:text-slate-100 tracking-tight">
-              {t('settings.title')}
+              {showQa
+                ? t('settings.qaTitle', { defaultValue: 'Frequently Asked Questions (Q&A)' })
+                : t('settings.title')}
             </h2>
           </div>
-          <button
-            onClick={handleCancel}
-            aria-label={t('settings.close')}
-            className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-          >
-            <X size={18} />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setShowQa((prev) => !prev)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-brand-700 dark:text-brand-300 bg-brand-50 dark:bg-brand-950/60 hover:bg-brand-100 dark:hover:bg-brand-900/50 transition-colors cursor-pointer"
+            >
+              {showQa ? (
+                <>
+                  <ArrowLeft size={14} />
+                  <span>{t('settings.qaBack', { defaultValue: 'Back to Settings' })}</span>
+                </>
+              ) : (
+                <>
+                  <HelpCircle size={14} />
+                  <span>{t('settings.qaButton', { defaultValue: 'Q&A' })}</span>
+                </>
+              )}
+            </button>
+            <button
+              onClick={handleCancel}
+              aria-label={t('settings.close')}
+              className="p-1 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            >
+              <X size={18} />
+            </button>
+          </div>
         </div>
 
-        <div className="p-6 space-y-5">
+        {showQa ? (
+          <>
+            <div className="p-6 space-y-3 max-h-[65vh] overflow-y-auto">
+              {QA_ITEMS.map((item, idx) => (
+                <details
+                  key={item.question}
+                  open={idx === 0}
+                  className="group rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40"
+                >
+                  <summary className="cursor-pointer px-4 py-3 text-xs font-bold text-slate-800 dark:text-slate-100 select-none">
+                    {item.question}
+                  </summary>
+                  <p className="px-4 pb-3 text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {item.answer}
+                  </p>
+                </details>
+              ))}
+
+              <div className="mt-4 p-4 rounded-xl border border-brand-200/80 dark:border-brand-900/60 bg-brand-50/60 dark:bg-brand-950/30 flex items-start gap-3">
+                <Mail size={16} className="text-brand-600 dark:text-brand-400 mt-0.5 shrink-0" />
+                <div className="text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+                  <span className="font-semibold">
+                    {t('settings.qaContactPrompt', { defaultValue: 'Still have a question? Contact me through email:' })}
+                  </span>{' '}
+                  <a
+                    href="mailto:jalalkouaki@outlook.com"
+                    className="font-bold text-brand-600 dark:text-brand-400 underline hover:text-brand-700 dark:hover:text-brand-300"
+                  >
+                    jalalkouaki@outlook.com
+                  </a>
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 px-6 bg-slate-50/80 dark:bg-slate-950/50 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-2.5">
+              <button
+                type="button"
+                onClick={() => setShowQa(false)}
+                className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-200/60 dark:hover:bg-slate-800 rounded-xl transition-colors cursor-pointer"
+              >
+                {t('settings.qaBack', { defaultValue: 'Back to Settings' })}
+              </button>
+              <button
+                type="button"
+                onClick={handleCancel}
+                className="px-4 py-2 bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold rounded-xl transition-colors cursor-pointer"
+              >
+                {t('settings.close')}
+              </button>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="p-6 space-y-5">
           {/* Active Scenario Name */}
           <div>
             <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
@@ -256,6 +381,8 @@ export const SettingsPanel: React.FC<{ isOpen: boolean; onClose: () => void }> =
             </button>
           </div>
         </div>
+          </>
+        )}
       </div>
     </div>
   );

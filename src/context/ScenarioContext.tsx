@@ -14,6 +14,7 @@ import type {
 import { findOptimalQ } from '../utils/calculations';
 import { generateScenarioPermalink } from '../utils/permalink';
 import { loadInitialScenarios } from '../utils/scenarioStorage';
+import { safeGetItem, safeSetItem } from '../utils/safeStorage';
 import { migrateScenario } from '../utils/scenarioValidation';
 import {
   getDefaultWaterInputs,
@@ -26,12 +27,8 @@ const TRANSPORT_MODE_KEY = 'shipcost-transport-mode';
 const MODE_INPUTS_KEY = 'shipcost-mode-inputs';
 
 function loadSavedMode(): TransportMode {
-  try {
-    const saved = localStorage.getItem(TRANSPORT_MODE_KEY);
-    if (saved === 'land' || saved === 'water' || saved === 'air') return saved;
-  } catch {
-    // ignore storage errors
-  }
+  const saved = safeGetItem(TRANSPORT_MODE_KEY);
+  if (saved === 'land' || saved === 'water' || saved === 'air') return saved;
   return 'water';
 }
 
@@ -46,7 +43,7 @@ function loadSavedModeInputs(fallbackScenario?: Scenario): {
     land: getDefaultLandInputs(fallbackScenario),
   };
   try {
-    const raw = localStorage.getItem(MODE_INPUTS_KEY);
+    const raw = safeGetItem(MODE_INPUTS_KEY);
     if (!raw) return defaults;
     const parsed = JSON.parse(raw);
     return {
@@ -88,9 +85,9 @@ const defaultScenario: Scenario = {
 };
 
 export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const hasSavedSettingsRef = useRef(Boolean(localStorage.getItem('shipcost-settings')));
+  const hasSavedSettingsRef = useRef(Boolean(safeGetItem('shipcost-settings')));
   const [settings, setSettings] = useState<AppSettings>(() => {
-    const saved = localStorage.getItem('shipcost-settings');
+    const saved = safeGetItem('shipcost-settings');
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
@@ -107,7 +104,13 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 
   const [scenarios, setScenarios] = useState<Scenario[]>(() => {
     const hash = typeof window !== 'undefined' ? window.location.hash : '';
-    return loadInitialScenarios(localStorage, hash, [defaultScenario]);
+    let storage: Storage | null = null;
+    try {
+      storage = typeof window !== 'undefined' ? window.localStorage : null;
+    } catch {
+      storage = null;
+    }
+    return loadInitialScenarios(storage, hash, [defaultScenario]);
   });
 
   const [activeScenarioId, setActiveScenarioId] = useState<string>(scenarios[0]?.id || 'default');
@@ -117,23 +120,16 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [modeInputs, setModeInputs] = useState(() => loadSavedModeInputs(scenarios[0]));
 
   useEffect(() => {
-    try {
-      localStorage.setItem(TRANSPORT_MODE_KEY, transportMode);
-    } catch {
-      // ignore
-    }
+    safeSetItem(TRANSPORT_MODE_KEY, transportMode);
   }, [transportMode]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(MODE_INPUTS_KEY, JSON.stringify(modeInputs));
-    } catch {
-      // ignore
-    }
+    safeSetItem(MODE_INPUTS_KEY, JSON.stringify(modeInputs));
   }, [modeInputs]);
 
   const setTransportMode = useCallback((mode: TransportMode) => {
     setTransportModeState(mode);
+    setIsAnalysisFresh(false);
     setScenarios(prev =>
       prev.map(s => (s.id === activeScenarioId ? { ...s, transportMode: mode } : s))
     );
@@ -158,7 +154,7 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       .then((cfg) => {
         if (!active || !cfg) return;
         const serverVersion = String(cfg.updatedAt || '');
-        const seenVersion = localStorage.getItem('shipcost-server-config-version') || '';
+        const seenVersion = safeGetItem('shipcost-server-config-version') || '';
         const shouldApplyServerConfig =
           !hasSavedSettingsRef.current || (serverVersion && serverVersion !== seenVersion);
 
@@ -170,11 +166,11 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
           language: cfg.defaultLanguage || prev.language,
         }));
         if (cfg.defaultLanguage) {
-          localStorage.setItem('shipcost-language', cfg.defaultLanguage);
+          safeSetItem('shipcost-language', cfg.defaultLanguage);
           i18n.changeLanguage(cfg.defaultLanguage);
         }
         if (serverVersion) {
-          localStorage.setItem('shipcost-server-config-version', serverVersion);
+          safeSetItem('shipcost-server-config-version', serverVersion);
         }
       })
       .catch(() => {});
@@ -184,23 +180,15 @@ export const ScenarioProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('shipcost-settings', JSON.stringify(settings));
-    } catch (e) {
-      console.error('Failed to save settings', e);
-    }
+    safeSetItem('shipcost-settings', JSON.stringify(settings));
   }, [settings]);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('shipcost-scenarios', JSON.stringify(scenarios));
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'QuotaExceededError') {
+    safeSetItem('shipcost-scenarios', JSON.stringify(scenarios), {
+      onQuotaExceeded: () => {
         alert('Storage quota exceeded. Unable to save scenarios.');
-      } else {
-        console.error('Failed to save scenarios', e);
-      }
-    }
+      },
+    });
   }, [scenarios]);
 
   const activeScenario = useMemo(() => {

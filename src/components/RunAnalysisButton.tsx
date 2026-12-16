@@ -6,11 +6,11 @@ import { validateScenario } from '../utils/scenarioValidation';
 
 export const RunAnalysisButton: React.FC = () => {
   const { t } = useTranslation();
-  const { activeScenario, isAnalysisFresh, runAnalysis } = useScenario();
+  const { activeScenario, isAnalysisFresh, runAnalysis, transportMode } = useScenario();
 
   if (!activeScenario) return null;
 
-  const validationErrors = validateScenario(activeScenario);
+  const validationErrors = transportMode === 'water' ? validateScenario(activeScenario) : [];
   const isValid = validationErrors.length === 0;
   const invalidReason = validationErrors[0] || '';
 

@@ -5,7 +5,7 @@ import { Landmark, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import { formatCurrency } from '../utils/format';
 import { appendAuditEntry } from '../utils/scenarioRecords';
 import { isSafeHttpUrl, MAX_QUOTE_HISTORY } from '../utils/scenarioValidation';
-import { latestValidQuote } from '../utils/quoteHistory';
+import { effectiveQuoteBasePrice, latestValidQuote } from '../utils/quoteHistory';
 
 export const IncotermsComparison: React.FC = () => {
   const { t } = useTranslation();
@@ -42,8 +42,10 @@ export const IncotermsComparison: React.FC = () => {
 
   // Initialize defaults if unset (CIF excludes import duty; DDP includes duty)
   const freightPerUnit = annualDemand > 0 ? (bestRes?.shippingCost || 0) / annualDemand : 0;
-  const effectiveCif = cifSupplierQuote > 0 ? cifSupplierQuote : latestQuote('CIF')?.unitPrice ?? Math.round((fobPreDutyUnitCost + freightPerUnit) * 1.08 * 100) / 100;
-  const effectiveDdp = ddpSupplierQuote > 0 ? ddpSupplierQuote : latestQuote('DDP')?.unitPrice ?? Math.round((fobLandedUnitCost + freightPerUnit) * 1.15 * 100) / 100;
+  const latestCif = latestQuote('CIF');
+  const latestDdp = latestQuote('DDP');
+  const effectiveCif = cifSupplierQuote > 0 ? cifSupplierQuote : (latestCif ? effectiveQuoteBasePrice(latestCif, currency) : Math.round((fobPreDutyUnitCost + freightPerUnit) * 1.08 * 100) / 100);
+  const effectiveDdp = ddpSupplierQuote > 0 ? ddpSupplierQuote : (latestDdp ? effectiveQuoteBasePrice(latestDdp, currency) : Math.round((fobLandedUnitCost + freightPerUnit) * 1.15 * 100) / 100);
 
   const cifAnnualTotal = quoteAnnualCost(effectiveCif, latestQuote('CIF')?.includesDuty ?? false);
   const ddpAnnualTotal = quoteAnnualCost(effectiveDdp, latestQuote('DDP')?.includesDuty ?? true);
